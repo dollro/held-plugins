@@ -2,7 +2,7 @@
 
 The repo's kit: what every sandbox for the repo installs and may reach. Background (sandbox kinds, network policy, git hosts, MCP) in `agent-sandbox.md`.
 
-Keep the repo's kit in the repo (e.g. `.sbx/<name>/spec.yaml`, any directory works) and review it like code. Use **schema v2** for a mixin on top of a built-in agent (`sbx run claude --kit ./.sbx/atlas`): the built-in agents select v2 kits, and v3 kits cannot be combined with v1 or v2. v3 (`<name>.yaml` plus a Dockerfile, sbx 0.45+) is for custom workloads. v1 (`commands:`, `network.allowedDomains`) still loads with deprecation warnings; migrate it.
+Keep the repo's kit in the repo (e.g. `.sbx/<name>/spec.yaml`, any directory works) and review it like code. Use **schema v2** for a mixin on top of a built-in agent (`sbx run claude --kit ./.sbx/atlas`): the built-in agents select v2 kits, and v3 kits cannot be combined with v1 or v2. The same mixin composes with the omp agent kit of the `/sbx` skill (`/sbx --agent omp`), so keep it agent-neutral: no `~/.claude` paths or `claude` commands in install steps. v3 (`<name>.yaml` plus a Dockerfile, sbx 0.45+) is for custom workloads. v1 (`commands:`, `network.allowedDomains`) still loads with deprecation warnings; migrate it.
 
 ```yaml
 schemaVersion: "2"

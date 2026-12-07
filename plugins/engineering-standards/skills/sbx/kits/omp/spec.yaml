@@ -1,0 +1,137 @@
+schemaVersion: "2"
+kind: sandbox
+name: omp
+displayName: omp (oh-my-pi)
+description: omp coding agent in a Docker Sandbox, with the host's Anthropic login (API key or subscription) resolved by the sandbox proxy.
+# Created by the sbx skill of engineering-standards (sandbox.sh create --agent omp),
+# which passes both arguments:
+#   --kit-arg omp.version=<host omp version> [--kit-arg omp.image=docker.io/sbx/shell-docker-image:latest]
+args:
+  version:
+    required: true
+    description: omp release to install, the host's `omp --version` without the "omp/" prefix, e.g. 19.4.8
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+  image:
+    default: docker.io/sbx/shell-image:latest
+    description: Base image. shell-docker-image adds a Docker engine (dockerd starts at boot), for --stack.
+    enum:
+      - docker.io/sbx/shell-image:latest
+      - docker.io/sbx/shell-docker-image:latest
+sandbox:
+  image: "${{ kit.args.image }}"
+  # The launcher below, not the release binary: it resolves the login shape
+  # and the MCP gateway first, and also covers `sbx exec <name> omp ...`,
+  # which does not go through the entrypoint.
+  entrypoint: [omp]
+agentInstructions:
+  filename: AGENTS.md
+permissions:
+  network:
+    allow:
+      # A credential's inject domain is not allowed implicitly.
+      - api.anthropic.com
+      # The oauth block's token-refresh endpoint.
+      - platform.claude.com:443
+      # Release download at creation (a GitHub release redirects to these two),
+      # and marketplace clones for the harness kit.
+      - github.com:443
+      - release-assets.githubusercontent.com:443
+      - objects.githubusercontent.com:443
+      # apt sources the base image ships: one blocked source fails
+      # `apt-get update` wholesale.
+      - archive.ubuntu.com
+      - security.ubuntu.com
+      - ports.ubuntu.com
+      - download.docker.com
+      - cli.github.com
+credentials:
+  # One service, two shapes; the host's stored login decides which one the
+  # sandbox gets. Same declaration as Docker's contributed pi kit.
+  - service: anthropic
+    # Host holds an API key: the proxy swaps the sentinel into x-api-key.
+    apiKey:
+      name: ANTHROPIC_API_KEY
+      proxyManaged: true
+      inject:
+        - domain: api.anthropic.com
+          header: x-api-key
+          format: "%s"
+    # Host holds a Claude subscription login: only sentinels reach the
+    # sandbox, the proxy swaps the real token in on api.anthropic.com and
+    # refreshes it at the token endpoint. The credential file exists only for
+    # such a host; the launcher keys off it (omp prefers ANTHROPIC_OAUTH_TOKEN
+    # over ANTHROPIC_API_KEY, so a static value would break API-key hosts).
+    oauth:
+      tokenEndpoint:
+        host: platform.claude.com
+        path: /v1/oauth/token
+      resourceHosts:
+        - api.anthropic.com
+      sentinels:
+        accessToken: sk-ant-oat01-proxy-managed
+        refreshToken: sk-ant-ort01-proxy-managed
+      credentialFile:
+        path: ~/.config/sbx-omp/anthropic.json
+        structure:
+          access: "{{.AccessToken}}"
+          refresh: "{{.RefreshToken}}"
+          expires: "{{.ExpiresAt}}"
+setup:
+  install:
+    - description: Install omp (release pinned to the host's version, checksum verified) and its launcher
+      user: "0"
+      command: |
+        set -eu
+        case "$(uname -m)" in
+          x86_64|amd64) A=x64 ;;
+          aarch64|arm64) A=arm64 ;;
+          *) echo "unsupported architecture $(uname -m)" >&2; exit 1 ;;
+        esac
+        BASE="https://github.com/can1357/oh-my-pi/releases/download/v${{ kit.args.version }}"
+        mkdir -p /opt/omp
+        cd /opt/omp
+        curl -fsSL -o omp "$BASE/omp-linux-$A"
+        curl -fsSL -o SHA256SUMS.txt "$BASE/SHA256SUMS.txt"
+        WANT=$(awk -v f="omp-linux-$A" '$2 == f || $2 == "*" f {print $1}' SHA256SUMS.txt)
+        GOT=$(sha256sum omp | awk '{print $1}')
+        [ -n "$WANT" ] && [ "$WANT" = "$GOT" ] || { echo "checksum mismatch for omp-linux-$A" >&2; exit 1; }
+        rm -f SHA256SUMS.txt
+        chmod 0755 omp
+        cat > /usr/local/bin/omp <<'SBX_OMP_LAUNCHER'
+        #!/bin/sh
+        # omp launcher of the sbx omp kit (real binary: /opt/omp/omp).
+        H="${HOME:-/home/agent}"
+        # Subscription host: the credential file holds sentinels; omp sends the
+        # sentinel as a Bearer token and the sandbox proxy swaps the real one
+        # in. API-key host: no file, omp uses the ANTHROPIC_API_KEY sentinel.
+        if [ -s "$H/.config/sbx-omp/anthropic.json" ] && [ -z "${ANTHROPIC_OAUTH_TOKEN:-}" ]; then
+          export ANTHROPIC_OAUTH_TOKEN=sk-ant-oat01-proxy-managed
+        fi
+        # sbx MCP gateway (sbx mcp load ...): sandbox-local omp config only,
+        # never the host's. Merged, so entries the agent added survive.
+        if [ -n "${MCP_GATEWAY_URL:-}" ]; then
+          M="$H/.omp/agent/mcp.json"
+          if ! grep -qF "\"$MCP_GATEWAY_URL\"" "$M" 2>/dev/null; then
+            mkdir -p "$H/.omp/agent"
+            python3 - "$M" "$MCP_GATEWAY_URL" <<'PY' || true
+        import json, os, sys
+        p, url = sys.argv[1], sys.argv[2]
+        try:
+            d = json.load(open(p))
+        except Exception:
+            d = {}
+        d.setdefault("mcpServers", {})["sbx"] = {"type": "http", "url": url}
+        json.dump(d, open(p + ".tmp", "w"), indent=2)
+        os.replace(p + ".tmp", p)
+        PY
+          fi
+        fi
+        # The sandbox is the boundary: no approval prompt nobody can answer,
+        # whatever a repo's or user's omp config says. A later flag wins.
+        case "${1:-}" in
+          ""|-*|@*) exec /opt/omp/omp --approval-mode yolo "$@" ;;
+        esac
+        exec /opt/omp/omp "$@"
+        SBX_OMP_LAUNCHER
+        chmod 0755 /usr/local/bin/omp
+        /usr/local/bin/omp --version

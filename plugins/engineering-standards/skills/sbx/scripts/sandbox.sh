@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Set up and tear down Docker Sandboxes (sbx) for Claude Code on a repo,
+# Set up and tear down Docker Sandboxes (sbx) for Claude Code or omp on a repo,
 # a git worktree or a private clone. Non-interactive: it prepares and checks
 # the sandbox; the human attaches with the printed `sbx run --name` line.
 #
-#   sandbox.sh preflight
-#   sandbox.sh harness [--out <dir>] [--yes]
-#   sandbox.sh create [--branch <type>/<name>] [--base <branch>] [--path <dir>]
+#   sandbox.sh preflight [--agent claude|omp]
+#   sandbox.sh harness [--agent claude|omp] [--out <dir>] [--yes]
+#   sandbox.sh create [--agent claude|omp] [--omp-version <x.y.z>]
+#                     [--branch <type>/<name>] [--base <branch>] [--path <dir>]
 #                     (no --branch/--path from the main checkout: worktree
 #                      ../<repo>-sbx on branch sbx/idle, reused if it exists)
 #                     [--kit <dir>] [--clone] [--recreate]
@@ -14,14 +15,19 @@
 #   sandbox.sh check  <sandbox-name>
 #   sandbox.sh done   <sandbox-name> [--force]
 #   sandbox.sh ask    <sandbox-name> [--new] [--read-only] [--cloud] [--json]
-#                     [--max-turns N] [--timeout 60m] [prompt | stdin]
+#                     [--max-turns N (claude)] [--max-cost USD (omp)]
+#                     [--timeout 60m] [prompt | stdin]
 #
-# Output lines start with OK, WARN, FAIL, INFO or ATTACH. Exit codes:
+# --agent defaults to claude; the sandbox name starts with the agent
+# (claude-<dir>, omp-<dir>). check and ask read the agent of an existing
+# sandbox from `sbx ls`. Output lines start with OK, WARN, FAIL, INFO or
+# ATTACH. Exit codes:
 # 0 ok, 1 usage/error, 2 preflight failed, 3 no kit found,
 # 4 git auth prerequisite missing (fix printed; or pass --no-git-auth),
 # 5 harness selection needs review (edit harness.selection.json, then --yes),
 # 6 another sandbox already mounts the worktree (create only),
-# 7 sandbox busy: a session already runs there, or another ask (ask only).
+# 7 sandbox busy: a session already runs there, or another ask (ask only),
+# 8 omp has no credential binding in sbx (create only; fix printed).
 set -uo pipefail
 
 # Docker's contributed kits that pin a git host's SSH key in the sandbox; the
@@ -30,15 +36,128 @@ KITS_REPO="git+https://github.com/docker/sbx-kits-contrib.git"
 KITS_SOURCE="github.com/docker/sbx-kits-contrib.git"   # must match a kit.allowedSources prefix
 KITS_PREFIX="github.com/docker/"
 
-# Personal kit with the host's Claude Code harness (sandbox.sh harness).
-HARNESS_KIT=${SBX_HARNESS_KIT:-${XDG_CONFIG_HOME:-$HOME/.config}/sbx-kits/claude-harness}
-HARNESS_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/harness.py"
+# Personal kit with the host's harness (sandbox.sh harness): one per agent,
+# chosen by set_agent below.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SKILL_DIR=$(dirname "$SCRIPT_DIR")
+# Agent kit for --agent omp (Claude Code is a built-in sbx agent), and the
+# images it runs on: --stack needs the one with a Docker engine.
+OMP_KIT="$SKILL_DIR/kits/omp"
+OMP_IMAGE=docker.io/sbx/shell-image:latest
+OMP_IMAGE_STACK=docker.io/sbx/shell-docker-image:latest
 
 ok()   { echo "OK    $*"; }
 warn() { echo "WARN  $*"; }
 fail() { echo "FAIL  $*"; }
 info() { echo "INFO  $*"; }
 die()  { fail "$*"; exit 1; }
+
+# set_agent claude|omp: which agent's harness kit, config directory and wording
+# the commands below use. AGENT_CFG is expanded by a shell inside the sandbox.
+set_agent() {
+  case $1 in
+    claude)
+      AGENT=claude AGENT_LABEL="Claude Code" AGENT_BIN=claude AGENT_SUFFIX="" AGENT_HOME="~/.claude"
+      AGENT_CFG='${CLAUDE_CONFIG_DIR:-$HOME/.claude}'
+      HARNESS_KIT=${SBX_HARNESS_KIT:-${XDG_CONFIG_HOME:-$HOME/.config}/sbx-kits/claude-harness}
+      HARNESS_PY="$SCRIPT_DIR/harness.py" ;;
+    omp)
+      AGENT=omp AGENT_LABEL="omp" AGENT_BIN=omp AGENT_SUFFIX=" --agent omp" AGENT_HOME="~/.omp"
+      AGENT_CFG='${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}'
+      HARNESS_KIT=${SBX_OMP_HARNESS_KIT:-${XDG_CONFIG_HOME:-$HOME/.config}/sbx-kits/omp-harness}
+      HARNESS_PY="$SCRIPT_DIR/harness_omp.py" ;;
+    *) die "unknown agent '$1': claude or omp" ;;
+  esac
+}
+set_agent claude
+
+# sandbox_agent <name>: the AGENT column of `sbx ls` (claude, omp, ...).
+sandbox_agent() {
+  sbx ls --json 2>/dev/null | python3 -c 'import json,sys
+n=sys.argv[1]
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for b in d.get("sandboxes") or []:
+    if b.get("name")==n: print(b.get("agent",""))' "$1"
+}
+# use_agent_of <sandbox>: switch to the agent that existing sandbox runs.
+use_agent_of() {
+  local a; a=$(sandbox_agent "$1")
+  case $a in
+    claude|omp) set_agent "$a" ;;
+    "") ;;
+    *) die "sandbox $1 runs agent '$a'; this script handles claude and omp" ;;
+  esac
+}
+
+# omp_host_version: the host's omp version as x.y.z; fails without omp.
+omp_host_version() {
+  local v; v=$(omp --version 2>/dev/null | head -1)
+  v=${v#omp/}; v=${v//[[:space:]]/}
+  [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && printf '%s\n' "$v"
+}
+
+# omp_cred_check [fail]: the host half of omp's Anthropic login. A kit that is
+# not built in only gets the stored credential through a binding in sbx's
+# credentials.yaml, fixed at creation. Sets OMP_CRED_KIND (oauth|apikey|none);
+# returns 1 without a binding (printed as WARN, or FAIL with "fail"). Never
+# writes the binding.
+OMP_CRED_KIND=none
+omp_cred_check() {
+  local say=warn row f="${XDG_CONFIG_HOME:-$HOME/.config}/sbx/credentials.yaml" rc=0
+  [ "${1:-}" = fail ] && say=fail
+  row=$(sbx secret ls --service anthropic 2>/dev/null | awk 'NR>1 && /anthropic/')
+  if [ -z "$row" ]; then
+    OMP_CRED_KIND=none
+    warn "no anthropic credential stored on the host, so omp inside has no login. API key: sbx secret set anthropic. Subscription: sign in once from a claude sandbox (sbx run claude)"
+  elif [[ $row == *oauth* ]]; then
+    OMP_CRED_KIND=oauth
+    ok "anthropic login on the host: subscription (oauth); only sentinels enter the sandbox"
+  else
+    OMP_CRED_KIND=apikey
+    ok "anthropic credential on the host: API key; the sandbox proxy swaps it in"
+  fi
+  if awk '/^bindings:/{b=1; next} /^[^ #]/{b=0} b && /^  anthropic:/{f=1} END{exit !f}' "$f" 2>/dev/null; then
+    ok "credential binding for anthropic in $f"
+  else
+    $say "no credential binding for anthropic in $f: sbx withholds the credential from a kit that is not built in ('Note: no binding authorizes anthropic'), so omp inside cannot reach the model, and bindings are fixed at creation. Approve it when sbx asks (an interactive sbx create of the omp kit walks through it), or add this yourself (subscription login; this script never writes it):"
+    info "  bindings:"
+    info "    anthropic:"
+    info "      oauth:"
+    info "        domains: [api.anthropic.com, platform.claude.com]"
+    rc=1
+  fi
+  return $rc
+}
+
+# omp_preflight: prerequisites of --agent omp; returns 1 when local kits are off.
+omp_preflight() {
+  local v; v=$(omp_host_version)
+  if [ -n "$v" ]; then ok "host omp $v (the sandbox gets this version; --omp-version overrides)"
+  else warn "no omp on the host: create needs --omp-version <x.y.z>, and the harness cannot read your omp config"; fi
+  [ -f "$OMP_KIT/spec.yaml" ] && ok "agent kit $OMP_KIT" || { fail "agent kit missing: $OMP_KIT"; return 1; }
+  omp_cred_check || true
+  local_kits_allowed
+}
+
+# omp_kit_prepare <version|""> <stack 0|1>: fills OMP_KARGS (kit arguments of
+# the agent kit) and checks the login prerequisites; exits when one is missing.
+OMP_KARGS=()
+omp_kit_prepare() {
+  local ver=$1 stack=$2 image=$OMP_IMAGE
+  [ -f "$OMP_KIT/spec.yaml" ] || die "agent kit missing: $OMP_KIT"
+  if [ -z "$ver" ]; then
+    ver=$(omp_host_version) || die "no omp on the host to take the version from; pass --omp-version <x.y.z>"
+  fi
+  [[ $ver =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "omp version '$ver' is not x.y.z"
+  OMP_KARGS=(--kit-arg "omp.version=$ver")
+  if [ "$stack" -eq 1 ]; then image=$OMP_IMAGE_STACK; OMP_KARGS+=(--kit-arg "omp.image=$image"); fi
+  sbx kit validate "$OMP_KIT" "${OMP_KARGS[@]}" >/dev/null 2>&1 \
+    && ok "agent kit $OMP_KIT: omp $ver on $image" \
+    || die "agent kit invalid: sbx kit validate $OMP_KIT ${OMP_KARGS[*]}"
+  local_kits_allowed || exit 1
+  omp_cred_check fail || exit 8
+}
 
 sbx_exists() { sbx ls -q 2>/dev/null | grep -qx "$1"; }
 sbx_workspace() {  # first (primary) workspace of a sandbox
@@ -321,10 +440,10 @@ harness_status() {
   local rc=0 res
   res=$(python3 "$HARNESS_PY" status "$HARNESS_KIT" 2>/dev/null) || rc=$?
   case $rc in
-    0) ok "harness kit $HARNESS_KIT matches your Claude Code config and selection" ;;
-    1) warn "harness kit $HARNESS_KIT is stale (your ~/.claude config or the selection changed). Run: sandbox.sh harness" ;;
-    2) info "no Claude Code harness kit at $HARNESS_KIT: the sandbox gets a bare Claude Code. Run: sandbox.sh harness (/sbx harness)" ;;
-    5) warn "harness: new since the last selection: ${res#NEW }. Review with: sandbox.sh harness" ;;
+    0) ok "harness kit $HARNESS_KIT matches your $AGENT_LABEL config and selection" ;;
+    1) warn "harness kit $HARNESS_KIT is stale (your $AGENT_HOME config or the selection changed). Run: sandbox.sh harness$AGENT_SUFFIX" ;;
+    2) info "no $AGENT_LABEL harness kit at $HARNESS_KIT: the sandbox gets a bare $AGENT_LABEL. Run: sandbox.sh harness$AGENT_SUFFIX (/sbx harness$AGENT_SUFFIX)" ;;
+    5) warn "harness: new since the last selection: ${res#NEW }. Review with: sandbox.sh harness$AGENT_SUFFIX" ;;
     *) warn "harness: could not check $HARNESS_KIT" ;;
   esac
   return $rc
@@ -343,17 +462,17 @@ harness_check() {
   [ -f "$HARNESS_KIT/spec.yaml" ] || { harness_status; return 0; }
   harness_status || true
   kit_sha=$(head -1 "$HARNESS_KIT/harness.sha256" 2>/dev/null)
-  stamp=$(sbx exec "$name" sh -c 'cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.sbx-harness.sha256" 2>/dev/null' </dev/null 2>/dev/null | tail -1)
+  stamp=$(sbx exec "$name" sh -c "cat \"$AGENT_CFG/.sbx-harness.sha256\" 2>/dev/null" </dev/null 2>/dev/null | tail -1)
   if [ -z "$stamp" ]; then
     warn "harness: not in sandbox $name. Add it (recreates the container, keeps its state): sbx kit add $name $HARNESS_KIT"
     return 0
   fi
   if [ "$stamp" = "$kit_sha" ]; then ok "harness in sandbox matches the kit"
   else warn "harness in sandbox $name is older than the kit. Update it: sbx kit add $name $HARNESS_KIT (or --recreate)"; fi
-  log=$(sbx exec "$name" sh -c 'grep "^FAIL" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.sbx-harness.log" 2>/dev/null' </dev/null 2>/dev/null)
+  log=$(sbx exec "$name" sh -c "grep \"^FAIL\" \"$AGENT_CFG/.sbx-harness.log\" 2>/dev/null" </dev/null 2>/dev/null)
   if [ -n "$log" ]; then
     while IFS= read -r l; do warn "harness install: ${l#FAIL  }"; done <<<"$log"
-    info "blocked hosts: sbx policy log $name, then add them to networkAllow in $HARNESS_KIT/harness.selection.json and rerun sandbox.sh harness --yes; private GitHub marketplaces need: sbx secret set github --command 'gh auth token'"
+    info "blocked hosts: sbx policy log $name, then add them to networkAllow in $HARNESS_KIT/harness.selection.json and rerun sandbox.sh harness$AGENT_SUFFIX --yes; private GitHub marketplaces need: sbx secret set github --command 'gh auth token'"
   fi
 }
 
@@ -387,7 +506,9 @@ policy_check() {
   if [ -z "$rows" ]; then ok "network: no blocked requests"; return; fi
   while IFS= read -r r; do
     host=${r%%:*}
-    if [ -n "$kit" ] && grep -qE "^[[:space:]]*-[[:space:]]*\"?${host//./\\.}\"?[[:space:]]*(#.*)?$" "$kit/spec.yaml" 2>/dev/null; then
+    if [ "$AGENT" = omp ] && [[ $host =~ ^(hyper\.charm\.land|zenmux\.ai|api\.venice\.ai|api\.kilo\.ai|api\.commandcode\.ai|coding-intl\.dashscope\.aliyuncs\.com|catalog\.stencil\.so)$ ]]; then
+      info "network: blocked $r: omp refreshing its model catalog for providers this sandbox does not use; harmless, leave it blocked"
+    elif [ -n "$kit" ] && grep -qE "^[[:space:]]*-[[:space:]]*\"?${host//./\\.}\"?[[:space:]]*(#.*)?$" "$kit/spec.yaml" 2>/dev/null; then
       info "network: blocked $r, now in the kit's allow list (entry from before the last --recreate?)"
     else
       warn "network: blocked $r; if the work needs it, add the host to the kit's permissions.network.allow and --recreate"
@@ -409,14 +530,16 @@ verify_check() {
 }
 
 cmd_harness() {
-  local out=$HARNESS_KIT yes=""
+  local out="" yes=""
   while [ $# -gt 0 ]; do
     case $1 in
       --out) out=$2; shift 2 ;;
+      --agent) set_agent "${2:?}"; shift 2 ;;
       --yes) yes=--yes; shift ;;
       *) die "unknown option $1" ;;
     esac
   done
+  out=${out:-$HARNESS_KIT}
   command -v python3 >/dev/null || die "python3 is required"
   local anc=$out
   while [ ! -d "$anc" ] && [ "$anc" != / ]; do anc=$(dirname "$anc"); done
@@ -435,12 +558,22 @@ cmd_harness() {
   fi
   sbx kit validate "$out" >/dev/null 2>&1 && ok "kit valid (sbx kit validate)" || die "kit invalid: sbx kit validate $out"
   local_kits_allowed || exit 1
-  info "selection: $out/harness.selection.json (change it, then: sandbox.sh harness --yes)"
-  info "sandbox.sh create adds this kit, --skills off and --static-mcp automatically (--no-harness to skip); existing sandbox: sbx kit add <name> $out"
+  info "selection: $out/harness.selection.json (change it, then: sandbox.sh harness$AGENT_SUFFIX --yes)"
+  if [ "$AGENT" = omp ]; then
+    info "sandbox.sh create$AGENT_SUFFIX adds this kit and --static-mcp automatically (--no-harness to skip); existing sandbox: sbx kit add <name> $out"
+  else
+    info "sandbox.sh create adds this kit, --skills off and --static-mcp automatically (--no-harness to skip); existing sandbox: sbx kit add <name> $out"
+  fi
 }
 
 cmd_preflight() {
   local rc=0
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --agent) set_agent "${2:?}"; shift 2 ;;
+      *) die "unknown option $1" ;;
+    esac
+  done
   if ! command -v sbx >/dev/null; then
     fail "sbx not installed: https://github.com/docker/sbx-releases/releases (Linux: sudo apt install ./DockerSandboxes-linux-<arch>-<build>.deb)"
     exit 2
@@ -455,15 +588,18 @@ cmd_preflight() {
     else fail "not signed in: run 'sbx login' in a terminal and confirm the code in the browser"; rc=2; fi
   fi
   git rev-parse --show-toplevel >/dev/null 2>&1 || { fail "not inside a git repository"; rc=2; }
+  if [ $rc -eq 0 ] && [ "$AGENT" = omp ]; then omp_preflight || rc=2; fi
   [ $rc -eq 0 ] && { harness_status || true; }
   exit $rc
 }
 
 cmd_create() {
-  local branch="" base="" path="" kit="" clone=0 recreate=0 stack=0 dsize=40g mem=12g gitauth=1 hostkey="" harness=1
+  local branch="" base="" path="" kit="" clone=0 recreate=0 stack=0 dsize=40g mem=12g gitauth=1 hostkey="" harness=1 ompver=""
   while [ $# -gt 0 ]; do
     case $1 in
       --branch) branch=$2; shift 2 ;;
+      --agent) set_agent "${2:?}"; shift 2 ;;
+      --omp-version) ompver=$2; shift 2 ;;
       --base) base=$2; shift 2 ;;
       --path) path=$2; shift 2 ;;
       --kit) kit=$2; shift 2 ;;
@@ -485,6 +621,7 @@ cmd_create() {
   fi
   kit=$(cd "$kit" && pwd)
   sbx kit validate "$kit" >/dev/null 2>&1 && ok "kit $kit" || die "kit invalid: sbx kit validate $kit"
+  [ "$AGENT" = omp ] && omp_kit_prepare "$ompver" "$stack"
 
   # Before any worktree exists, so a missing prerequisite leaves nothing behind.
   # Worktrees and the clone share the main checkout's remotes.
@@ -496,8 +633,12 @@ cmd_create() {
     harness_status || true
     if [ -f "$HARNESS_KIT/spec.yaml" ]; then
       local_kits_allowed || exit 1
-      # The kit carries the selected skills, so the shared sbx skills store stays out.
-      HKIT=(--kit "$HARNESS_KIT" --skills off)
+      if [ "$AGENT" = omp ]; then
+        HKIT=(--kit "$HARNESS_KIT")
+      else
+        # The kit carries the selected skills, so the shared sbx skills store stays out.
+        HKIT=(--kit "$HARNESS_KIT" --skills off)
+      fi
       local mcp; mcp=$(paste -sd, "$HARNESS_KIT/static-mcp.txt" 2>/dev/null)
       [ -n "$mcp" ] && HKIT+=(--static-mcp "$mcp")
     fi
@@ -507,7 +648,7 @@ cmd_create() {
   local ws extra=() name
   if [ $clone -eq 1 ]; then
     ws=$root
-    name="claude-${repo}-clone"
+    name="${AGENT}-${repo}-clone"
   else
     if [ -n "$branch" ]; then
       local short=${branch##*/}
@@ -546,7 +687,7 @@ cmd_create() {
       ws=${path:-$(git rev-parse --show-toplevel)}
       ws=$(cd "$ws" && pwd)
     fi
-    name="claude-$(basename "$ws")"
+    name="${AGENT}-$(basename "$ws")"
     if [ -f "$ws/.git" ]; then
       extra=("$root/.git")
       info "linked worktree: mounting $root/.git as a second, writable workspace"
@@ -575,10 +716,12 @@ cmd_create() {
     info "stack mode: Docker disk $dsize, memory $mem"
   fi
   info "creating sandbox $name (first creation runs the kit's install steps; can take minutes)"
+  local AG=(claude) AKARGS=()
+  if [ "$AGENT" = omp ]; then AG=("$OMP_KIT"); AKARGS=("${OMP_KARGS[@]}"); fi
   if [ $clone -eq 1 ]; then
-    env "${envsz[@]}" sbx create --name "$name" "${sizing[@]}" --clone claude --kit "$kit" "${HKIT[@]}" "${GIT_KIT[@]}" "$ws" >/dev/null || die "sbx create failed"
+    env "${envsz[@]}" sbx create --name "$name" "${sizing[@]}" --clone "${AG[@]}" --kit "$kit" "${HKIT[@]}" "${GIT_KIT[@]}" "${AKARGS[@]}" "$ws" >/dev/null || die "sbx create failed"
   else
-    env "${envsz[@]}" sbx create --name "$name" "${sizing[@]}" claude --kit "$kit" "${HKIT[@]}" "${GIT_KIT[@]}" "$ws" "${extra[@]}" >/dev/null || die "sbx create failed"
+    env "${envsz[@]}" sbx create --name "$name" "${sizing[@]}" "${AG[@]}" --kit "$kit" "${HKIT[@]}" "${GIT_KIT[@]}" "${AKARGS[@]}" "$ws" "${extra[@]}" >/dev/null || die "sbx create failed"
   fi
   ok "sandbox $name created"
   if [ $stack -eq 1 ]; then
@@ -591,9 +734,35 @@ cmd_create() {
   KIT=$kit WS=$ws cmd_check "$name"
 }
 
+# omp_check <sandbox>: omp-specific half of check: the pinned version, and
+# whether the login the host holds reached the sandbox.
+omp_check() {
+  local name=$1 v hv file
+  v=$(sbx exec "$name" omp --version </dev/null 2>/dev/null | tail -1); v=${v#omp/}; v=${v//[[:space:]]/}
+  if [ -z "$v" ]; then
+    warn "omp in sandbox: omp --version fails (install step failed? sbx policy log $name; then --recreate)"
+  else
+    hv=$(omp_host_version || true)
+    if [ -n "$hv" ] && [ "$hv" != "$v" ]; then info "omp in sandbox $v, on the host $hv (pinned at creation; --recreate to match)"
+    else ok "omp in sandbox: $v"; fi
+  fi
+  omp_cred_check || true
+  file=$(sbx exec "$name" sh -c 'test -s "$HOME/.config/sbx-omp/anthropic.json" && echo yes' </dev/null 2>/dev/null | tail -1)
+  if [ "$OMP_CRED_KIND" = oauth ]; then
+    if [ "$file" = yes ]; then ok "subscription login reached the sandbox (credential file with sentinels; the launcher selects the bearer token)"
+    else warn "the host holds a subscription login but no credential file reached the sandbox (the binding was missing at creation?): add the binding, then --recreate"; fi
+  elif [ "$OMP_CRED_KIND" = apikey ] && [ "$file" = yes ]; then
+    info "credential file present although the host holds an API key: omp prefers the subscription login inside"
+  fi
+  if [ -n "$(sbx exec "$name" printenv MCP_GATEWAY_URL </dev/null 2>/dev/null | tail -1)" ]; then
+    ok "MCP gateway reachable from the sandbox (the launcher registers it as server 'sbx' in the sandbox's ~/.omp/agent/mcp.json)"
+  else info "no MCP gateway in the sandbox (sbx mcp load <server> --sandbox $name, or a harness with MCP servers at create)"; fi
+}
+
 cmd_check() {
   local name=${1:?sandbox name}
   sbx_exists "$name" || die "no sandbox $name"
+  use_agent_of "$name"
   local ws=${WS:-$(sbx_workspace "$name")}   # clone mode: the private clone sits at the same path
 
   local out
@@ -602,6 +771,7 @@ cmd_check() {
     "##"*) ok "git in sandbox: $out" ;;
     *) fail "git in sandbox: $out" ;;
   esac
+  [ "$AGENT" = omp ] && omp_check "$name"
 
   local kit=${KIT:-}
   if [ -z "$kit" ]; then
@@ -668,11 +838,70 @@ cmd_done() {
   fi
 }
 
+# ask_omp: the omp half of cmd_ask, called from it (reads its locals: name new
+# ro json tmo prompt sbxc sfile turns cost). One headless turn,
+# `omp -p --mode json --session-id <uuid>`; the uuid is kept on the host like
+# Claude Code's session id, and omp opens the conversation under it or starts
+# one, so a recreated sandbox continues with an empty history.
+ask_omp() {
+  [ -n "$turns" ] && warn "omp has no turn limit; --max-turns is ignored. Bound the turn with --timeout (also passed as omp --max-time) or --max-cost <usd>"
+  local sid=""; [ $new -eq 0 ] && [ -s "$sfile" ] && sid=$(cat "$sfile")
+  if ! [[ $sid =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]; then
+    sid=$(python3 -c 'import uuid; print(uuid.uuid4())')
+    printf '%s' "$sid" > "$sfile"
+  fi
+  local args=(-p --mode json --no-title --session-id "$sid" --max-time "$tmo")
+  [ -n "$cost" ] && args+=(--max-cost "$cost")
+  # Built-in read tools only: no bash, edit or write, and no MCP or extension tools.
+  [ $ro -eq 1 ] && args+=(--no-tools --tools read,grep,glob)
+
+  local out err rc
+  err=$(mktemp)
+  out=$(printf '%s' "$prompt" | timeout "$tmo" "${sbxc[@]}" exec -i "$name" omp "${args[@]}" 2>"$err"); rc=$?
+  if [ $rc -eq 124 ]; then
+    rm -f "$err"; fail "no reply within $tmo (the turn may still run inside; sbx exec $name pgrep -af omp)"; return 1
+  fi
+  local events; events=$(printf '%s\n' "$out" | grep '^{')
+  if ! printf '%s\n' "$events" | grep -q '"type":"agent_end"'; then
+    fail "no reply from omp in $name (exit $rc): $(tail -3 "$err" | tr '\n' ' ')"
+    grep -qiE 'login|auth|401|credential|api key' "$err" && info "omp inside has no working Anthropic login: sandbox.sh check $name (credential binding?)"
+    rm -f "$err"; return 1
+  fi
+  rm -f "$err"
+  [ $json -eq 1 ] && printf '%s\n' "$events"
+  printf '%s\n' "$events" | QUIET=$json python3 -c '
+import json, os, sys
+sid, end = "", None
+for line in sys.stdin:
+    try:
+        e = json.loads(line)
+    except ValueError:
+        continue
+    if e.get("type") == "session":
+        sid = e.get("id") or sid
+    elif e.get("type") == "agent_end":
+        end = e
+msgs = [m for m in (end or {}).get("messages") or [] if m.get("role") == "assistant"]
+last = msgs[-1] if msgs else {}
+stop = last.get("stopReason") or "no reply"
+is_error = not msgs or stop in ("error", "aborted")
+if os.environ["QUIET"] == "1":
+    sys.exit(1 if is_error else 0)
+cost = sum(((m.get("usage") or {}).get("cost") or {}).get("total") or 0 for m in msgs)
+text = "".join(b.get("text", "") for b in last.get("content") or [] if b.get("type") == "text")
+tag = "FAIL " if is_error else "OK   "
+print(f"{tag} session {sid} · {len(msgs)} turn(s) · {stop} · ${cost:.2f}")
+print("REPLY:")
+print(text or last.get("errorMessage") or "")
+sys.exit(1 if is_error else 0)
+'
+}
+
 # Ask the agent in a sandbox: one headless turn (`claude -p`) that resumes the
 # sandbox's ask session, so follow-ups keep context. Prompt from the arguments
 # or stdin; it goes in over stdin, never through a shell command line.
 cmd_ask() {
-  local name="" new=0 cloud=0 ro=0 json=0 turns="" tmo=60m prompt=""
+  local name="" new=0 cloud=0 ro=0 json=0 turns="" tmo=60m prompt="" cost="" agent_opt=""
   while [ $# -gt 0 ]; do
     case $1 in
       --new) new=1 ;;
@@ -680,6 +909,8 @@ cmd_ask() {
       --read-only) ro=1 ;;
       --json) json=1 ;;
       --max-turns) turns=${2:?}; shift ;;
+      --max-cost) cost=${2:?}; shift ;;
+      --agent) agent_opt=${2:?}; shift ;;
       --timeout) tmo=${2:?}; shift ;;
       --) shift; prompt="$*"; break ;;
       -*) die "unknown option $1" ;;
@@ -693,7 +924,8 @@ cmd_ask() {
   command -v python3 >/dev/null || die "python3 needed on the host"
 
   local sbxc=(sbx); [ $cloud -eq 1 ] && sbxc=(sbx --cloud)
-  if [ $cloud -eq 0 ]; then sbx_exists "$name" || die "no sandbox $name"; fi
+  if [ $cloud -eq 0 ]; then sbx_exists "$name" || die "no sandbox $name"; use_agent_of "$name"
+  else set_agent "${agent_opt:-claude}"; fi
 
   local state=${XDG_STATE_HOME:-$HOME/.local/state}/sbx-ask
   mkdir -p "$state"
@@ -703,10 +935,11 @@ cmd_ask() {
   flock -n 9 || { fail "another ask to $name is still running"; exit 7; }
 
   # A second agent in the same worktree overwrites the first one's files.
-  if [ $ro -eq 0 ] && "${sbxc[@]}" exec "$name" pgrep -x claude </dev/null >/dev/null 2>&1; then
-    fail "a Claude Code session already runs in $name; a second agent would edit the same worktree. Ask with --read-only, message that session instead, or wait until it ends"
+  if [ $ro -eq 0 ] && "${sbxc[@]}" exec "$name" pgrep -x "$AGENT_BIN" </dev/null >/dev/null 2>&1; then
+    fail "a $AGENT_LABEL session already runs in $name; a second agent would edit the same worktree. Ask with --read-only, message that session instead, or wait until it ends"
     exit 7
   fi
+  [ "$AGENT" = omp ] && { ask_omp; exit $?; }
 
   local sid=""; [ $new -eq 0 ] && [ -s "$sfile" ] && sid=$(cat "$sfile")
   local args=(-p --output-format json)
@@ -759,5 +992,5 @@ case "${1:-}" in
   create) shift; cmd_create "$@" ;;
   check) shift; cmd_check "$@" ;;
   done) shift; cmd_done "$@" ;;
-  *) sed -n '2,24p' "$0"; exit 1 ;;
+  *) awk 'NR > 1 && /^#/ {print; next} NR > 1 {exit}' "$0"; exit 1 ;;
 esac

@@ -170,7 +170,7 @@ Repair is the fallback. Fix the compose file or the kit that produced the files,
 
 ### A git worktree in a sandbox
 
-The `/sbx` skill does all of this (worktree, mounts, kit, checks) and prints the line to attach; what follows is what it does and why. Plain `/sbx` from the main checkout never mounts the main checkout: it creates or reuses the worktree `../<repo>-sbx` on an idle branch `sbx/idle` (no upstream, never pushed) with the sandbox `claude-<repo>-sbx`, so branch switches inside never touch the host's checkout.
+The `/sbx` skill does all of this (worktree, mounts, kit, checks) and prints the line to attach; what follows is what it does and why. Plain `/sbx` from the main checkout never mounts the main checkout: it creates or reuses the worktree `../<repo>-sbx` on an idle branch `sbx/idle` (no upstream, never pushed) with the sandbox `<agent>-<repo>-sbx` (`claude-…` or `omp-…`), so branch switches inside never touch the host's checkout.
 
 A linked worktree has no repository of its own: its `.git` is a one-line file (`gitdir: <main repo>/.git/worktrees/<name>`). Mount the main repo's `.git` as a second, writable workspace; sbx mounts every workspace at its host path, so the pointer resolves. Run it from the main checkout so the kit is the current one, not an older copy on the worktree's branch:
 
@@ -275,10 +275,31 @@ Pitfalls, all hit while setting this up:
 - **Serena rewrites `.serena/project.yml`** from the template of the installed version (new keys, refreshed comments) whenever that version changes. Pin the same version for host and sandbox (one `.mcp.json` does that) and commit the refreshed file once; two versions rewrite it back and forth.
 - **Move repo-local MCP state out of the repo** when a server runs on both sides: Playwright MCP with `--output-dir` (or `PLAYWRIGHT_MCP_OUTPUT_DIR`) and `--isolated`; Serena with `project_serena_folder_location` in `serena_config.yml`.
 - **Claude Code's own config in containers:** `~/.claude.json` lives outside `~/.claude`. In a dev container, mount a named volume at the user's `.claude` and point `CLAUDE_CONFIG_DIR` at it; never bind-mount the host's `~/.claude`, `~/.ssh` or cloud credentials.
+- **omp's MCP config in a sandbox:** omp reads its own `~/.omp/agent/mcp.json` (and a project's `.omp/mcp.json`), not the Claude Code `.mcp.json` placeholder syntax; treat anything a repo configures only for Claude Code as unavailable to omp unless it is also an `sbx` gateway server. Inside an omp sandbox the gateway is one entry named `sbx` (`type: http`, `$MCP_GATEWAY_URL`), written by the agent kit's launcher into the sandbox-local file; its tools show up as `mcp__sbx_*`. Never mount the host's `~/.omp`: omp would run the stdio servers and extensions a writable sandbox put there, on the host.
 
 ## Kit for `sbx`
 
 Keep the repo's kit in the repo (`.sbx/<name>/spec.yaml`, schema v2 mixin) and review it like code. Template, install rules, `verify.txt` and a minimal kit for a repo without a stack: `sbx-kit.md`.
+
+## Agents in `sbx`: Claude Code and omp
+
+`/sbx --agent claude|omp` (default `claude`) picks the agent that runs in the sandbox. Everything around it is shared: the worktree rules, the repo's kit (a v2 mixin), the git host kit, `--stack`, `--clone`, `check`, `ask`, the harness flow, autonomous handover. The sandbox name starts with the agent (`claude-<dir>`, `omp-<dir>`), and `sbx ls` shows it in the AGENT column, which is how `check` and `ask` know what runs there.
+
+| | Claude Code | omp (oh-my-pi) |
+|-|-|-|
+| Kit | built-in `claude` agent | the plugin's `skills/sbx/kits/omp/spec.yaml`, a v2 `kind: sandbox` kit; arguments `omp.version` (required, the host's `omp --version`) and `omp.image` (`shell-image`, or `shell-docker-image` with `--stack`, which carries a Docker engine) |
+| Binary | in the image | downloaded at creation from the GitHub release of the host's version, checksum verified, arm64 or x64; `/usr/local/bin/omp` is a small launcher around `/opt/omp/omp` |
+| Login | `sbx secret set anthropic`, or a subscription login from a `claude` sandbox; the first start may ask for `/login` | the same host credential, nothing to do inside. Declared as `apiKey` plus `oauth` like Docker's contributed `pi` kit: an API-key host gets the `ANTHROPIC_API_KEY` sentinel, a subscription host a credential file with sentinels and the launcher then exports `ANTHROPIC_OAUTH_TOKEN` (omp prefers it over the API key, so it must not be set statically). The proxy swaps the real value in on `api.anthropic.com` and refreshes the subscription token itself (per Docker's `pi` kit documentation; not observed past expiry here) |
+| Credential binding | not needed (built in) | **needed**: a kit that is not built in only receives the stored credential through a binding in `~/.config/sbx/credentials.yaml` (`Note: no binding authorizes anthropic` otherwise), fixed at creation. `sandbox.sh preflight --agent omp` checks it; `create --agent omp` refuses without it (exit 8). Subscription hosts: `bindings: {anthropic: {oauth: {domains: [api.anthropic.com, platform.claude.com]}}}`; an API-key host approves the prompt of an interactive `sbx create` of the kit. The script never writes this file |
+| Approval | `--dangerously-skip-permissions` | the launcher passes `--approval-mode yolo` for flag-style invocations; the harness forces `tools.approvalMode: yolo` too. The sandbox is the boundary |
+| Instructions | `CLAUDE.md` | `AGENTS.md`, and the repo's `CLAUDE.md` too (omp reads both); user level `~/.omp/agent/AGENTS.md`, `RULES.md` |
+| Skills, plugins | `~/.claude/skills`, `claude plugin …` | `~/.omp/agent/skills/<name>/SKILL.md`, `omp plugin marketplace add`, `omp plugin install <name>@<marketplace>` |
+| Invoke the sbx skill | `/sbx …` | `/skill:sbx …` (arguments appended) |
+| Ask the user | AskUserQuestion | `ask` (interactive mode only) |
+| Headless turn | `claude -p --output-format json --resume <id>` | `omp -p --mode json --session-id <uuid>` (opens or creates that conversation) |
+| Goal | `/goal …`, a Stop hook | `/goal …` or `omp --goal "…"`; continues only in the modes of `goal.continuationModes` (default interactive), so not in `-p` |
+
+Notes: the agent kit's network allow-list is the Anthropic API and token endpoint, the GitHub release hosts (the install step and harness marketplaces) and the apt sources the base image ships; the repo's kit adds the rest. omp refreshes its model catalog from providers the sandbox does not use; those requests show up as blocked in `sbx policy log`, and `check` reports them as `INFO`, not as a missing allow rule. omp's sessions live in the container's filesystem (`~/.omp/agent/sessions`): they are kept across stop and start, and `--recreate` drops them (`sbx kit add` reuses the container's writable layer; not tested for omp). The repo kit and the harness must not assume Claude Code (`~/.claude` paths, `claude` commands).
 
 ## Claude Code harness in the sandbox (`sbx`)
 
@@ -309,13 +330,27 @@ Never copied: credentials, `~/.claude.json`, history, `projects/` and memory, se
 - **Install failures do not fail creation.** Each step logs `OK`/`FAIL` per item and exits 0, so one unreachable marketplace does not cost the whole sandbox.
 - `kit.allowLocalKits` must be `true` (the default) for a kit from a local directory.
 
+## omp harness in the sandbox (`sbx`)
+
+`/sbx harness --agent omp` (`sandbox.sh harness --agent omp`) builds the personal kit for omp the way the Claude Code one is built (selection file, `TABLE` lines, exit 5 until reviewed, `--yes`, `sbx kit validate`, a sha256 stamp that `check` compares with the sandbox's `~/.omp/agent/.sbx-harness.sha256`), from `~/.omp/agent` (or `PI_CODING_AGENT_DIR`) and `~/.omp` into `${XDG_CONFIG_HOME:-~/.config}/sbx-kits/omp-harness/`. Personal; never commit it.
+
+| Item | Host source | In the sandbox |
+|-|-|-|
+| Marketplaces, plugins | `~/.omp/marketplaces.json`, user-scope entries of `~/.omp/plugins/installed_plugins.json` (not disabled in `omp-plugins.lock.json`) | `omp plugin marketplace add <source>` and `omp plugin install <name>@<marketplace>` at creation, as the agent user. Re-installed instead of copied: omp's plugin records hold absolute host paths (`installPath`), which must not leak into a kit, and a re-install is one clone. Local-path marketplaces are skipped. Plugins that drive a browser or the desktop are off by default |
+| Files | `AGENTS.md`, `RULES.md` | Written to `~/.omp/agent/`; an "Inside a Docker Sandbox" section is appended to `AGENTS.md` always |
+| Skills | `~/.omp/agent/skills/*` | Copied by the kit |
+| Settings | The global layer of `config.yml`, read with `omp config list --scope global --json` | Rebuilt as the sandbox's `config.yml`. Keys whose name looks like a credential, whose value matches a secret pattern, or that hold a host path are dropped and listed; `tools.approvalMode` is forced to `yolo`. Each key is an item in the selection |
+| MCP servers | Names in `~/.omp/agent/mcp.json` and `sbx mcp ls` | Configs are never copied. Registered servers go in with `--static-mcp` and reach omp through the gateway entry `sbx` |
+
+Never copied: `agent.db*`, `history.db*`, `sessions/`, `mcp.json`, `models.db`, auth and broker tokens, caches, logs. Install steps are inline (base64), like the Claude Code harness, so `sbx kit add` can apply them to an existing sandbox; `config.yml` is rewritten from the kit each time. Network: the GitHub hosts and the hosts of non-GitHub marketplaces, plus `networkAllow` from the selection. omp reads the repo's `CLAUDE.md` and `AGENTS.md` by itself, so nothing of the repo is copied.
+
 ## Reach the agent from the host (`sbx`)
 
 An orchestrator session on the host gives sandboxed agents work and reads their answers. Routes, default first:
 
 | Route | Use it for | Limits |
 |-|-|-|
-| `ask`: `sandbox.sh ask <name> "<prompt>"` in this plugin (`skills/sbx/scripts/`), or `/sbx ask` | Tasks and follow-ups from an orchestrator: a headless `claude -p` turn inside the sandbox that resumes the same session | One turn per call, one call at a time per sandbox; refused while an interactive session works there unless read-only |
+| `ask`: `sandbox.sh ask <name> "<prompt>"` in this plugin (`skills/sbx/scripts/`), or `/sbx ask` | Tasks and follow-ups from an orchestrator: a headless turn inside the sandbox (`claude -p`, or `omp -p --mode json` for an omp sandbox) that resumes the same session | One turn per call, one call at a time per sandbox; refused while an interactive session works there unless read-only |
 | Tracker | Status both sides read; anything that must outlive a session | Asynchronous only |
 | SSH (`sbx setup ssh`) | Editors, file copy, a forwarded port | A shell, not a line to the agent; experimental |
 | Cross-session messaging | Two-way messages into a running agent session | Needs a login and remote control on both sides, and the vendor's hosts in the network policy |
@@ -323,9 +358,10 @@ An orchestrator session on the host gives sandboxed agents work and reads their 
 
 Principles for `ask`:
 
-- **Log in once and accept workspace trust** in an attached session before the first `ask`. Until trust is accepted, `claude -p` ignores the repo's permissions and hooks, so `/goal` and Stop hooks do not run; `ask` warns.
-- **Each call reloads the full context** (CLAUDE.md, harness), so it costs more than its reply suggests; batch follow-ups.
-- **A recreated sandbox loses the session;** `ask` then starts a new one.
+- **Log in once and accept workspace trust** (Claude Code) in an attached session before the first `ask`. Until trust is accepted, `claude -p` ignores the repo's permissions and hooks, so `/goal` and Stop hooks do not run; `ask` warns. An omp sandbox needs neither: the host's credential arrives through the proxy (if not, `sandbox.sh check`).
+- **Each call reloads the full context** (CLAUDE.md or AGENTS.md, harness), so it costs more than its reply suggests; batch follow-ups.
+- **A recreated sandbox loses the session;** `ask` then starts a new one (omp: the same id, an empty conversation).
+- **Bounds differ.** Claude Code: `--max-turns`. omp has no turn limit; `--timeout` becomes `--max-time`, and `--max-cost <usd>` caps spend. `--read-only` is plan mode for Claude Code and the read, grep and glob tools only for omp.
 
 SSH and port forwards bind the client side to `127.0.0.1` only; anything else exposes the service to the network. Cloud sandboxes expire, carry none of the local logins or secrets, and a published port is a public URL the Docker login does not protect. Check flags with `sbx <command> --help` before relying on them.
 
@@ -387,3 +423,6 @@ Run these checks against a repo and report each as `item · finding → fix`, mo
 | Claude Code inside has none of your plugins or your CLAUDE.md | No harness kit, or the sandbox predates it | `/sbx harness`, then `sbx kit add <name> <kit-dir>` |
 | Harness log: marketplace failed with `SSH host key is not in your known_hosts` | Claude Code fell back from HTTPS to SSH after the HTTPS clone failed: submodules on a host the kit does not allow, or a very large clone | `sbx policy log <name>` for the host, add it to `networkAllow` in `harness.selection.json`; or leave that marketplace off |
 | Harness log: plugin install failed, marketplace fine | The plugin installs through a marketplace-declared command that needs confirmation, or its download host is not allowed | Install it by hand inside (`claude plugin install …`), or allow the host |
+| omp: `Note: no binding authorizes anthropic` in `sbx create` output, or a 401/`no API key` from omp inside | The kit is not built in, so sbx withholds the stored credential until `~/.config/sbx/credentials.yaml` binds `anthropic` to it; bindings are wired at creation | Add the binding (or approve it in an interactive `sbx create`), then recreate; `sandbox.sh preflight --agent omp` shows the snippet |
+| omp: API-key host, model call fails although `ANTHROPIC_API_KEY=proxy-managed` is set | `ANTHROPIC_OAUTH_TOKEN` (preferred by omp) was set statically and shadows the key | Use the plugin's agent kit: its launcher exports the OAuth sentinel only when the subscription credential file exists |
+| omp inside has none of your plugins or your AGENTS.md | No harness kit, or the sandbox predates it | `/sbx harness --agent omp`, then `sbx kit add <name> <kit-dir>` |

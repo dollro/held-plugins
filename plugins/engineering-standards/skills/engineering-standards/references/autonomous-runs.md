@@ -26,9 +26,9 @@ Before any unattended run (setting a `/goal`, switching to auto mode or skipped 
 
 Record the choice in the handover and in the goal text, as one line: `Autonomous run approved by <human> on <date>: sandbox <name>, branch <branch>`.
 
-**Asked once, at launch,** in the interactive session that starts the run; never again inside it. Inside a run, skip the gate when any of these holds: the session is in an `sbx` sandbox (`$SANDBOX_NAME` set) launched for an autonomous task; it is non-interactive (`claude -p`); a `/goal` is active; or the handover or goal text carries the approval line.
+**Asked once, at launch,** in the interactive session that starts the run; never again inside it. Inside a run, skip the gate when any of these holds: the session is in an `sbx` sandbox (`$SANDBOX_NAME` set) launched for an autonomous task; it is non-interactive (`claude -p`, `omp -p`); a goal is active (`/goal`); or the handover or goal text carries the approval line.
 
-**During the run, never ask or wait.** No AskUserQuestion, no "shall I…?": a question stalls the loop until the stall or check-in logic stops it. Make the reasonable choice within the spec's constraints, note it, and list open questions and decisions in the final report. If blocked on something only a human can decide, stop cleanly and report. Skills that normally interview or confirm (design-first, braindump2prd, prd2issues confirmation tables, `/sbx harness` selection) use their defaults and record assumptions instead of asking.
+**During the run, never ask or wait.** No AskUserQuestion (Claude Code) or `ask` (omp), no "shall I…?": a question stalls the loop until the stall or check-in logic stops it. Make the reasonable choice within the spec's constraints, note it, and list open questions and decisions in the final report. If blocked on something only a human can decide, stop cleanly and report. Skills that normally interview or confirm (design-first, braindump2prd, prd2issues confirmation tables, `/sbx harness` selection) use their defaults and record assumptions instead of asking.
 
 ## 1. Write the spec, then start fresh
 
@@ -103,7 +103,7 @@ Choose: `/goal` for one task's end state, typed per session; a Stop hook for a r
 
 ## 3. Isolate the run
 
-- **Sandbox first.** A Docker Sandbox (`sbx`) on a worktree branch: its own Docker engine so the agent runs the stack and integration tests itself, a network allowlist from the repo's kit, no production secrets, never the host Docker socket. Setup and audit in `agent-sandbox.md`; start it with `/sbx <type>/<name>`, and hand over the task with its "Hand over an autonomous task" section. `sbx run claude` starts Claude with `--dangerously-skip-permissions` by default, which is why the boundary matters. The workspace is a bind mount of real host files: what the agent deletes is gone on the host too.
+- **Sandbox first.** A Docker Sandbox (`sbx`) on a worktree branch: its own Docker engine so the agent runs the stack and integration tests itself, a network allowlist from the repo's kit, no production secrets, never the host Docker socket. Setup and audit in `agent-sandbox.md`; start it with `/sbx <type>/<name>` (`/skill:sbx` in omp; `--agent omp` for an omp sandbox), and hand over the task with its "Hand over an autonomous task" section. `sbx run claude` starts Claude with `--dangerously-skip-permissions` by default, and the omp sandbox's launcher forces omp's `yolo` approval mode, which is why the boundary matters. The workspace is a bind mount of real host files: what the agent deletes is gone on the host too.
 - **Worktree without a sandbox:** `claude -w <name>` gives an isolated checkout; edits don't collide with your own work, but the agent still has your machine's network and credentials.
 - **No production credentials** in the sandbox, the env or MCP configs used by the run. Deploys stay with CI and people.
 
@@ -139,6 +139,21 @@ done < files.txt
 ```
 
 Run it on 2-3 items, fix the prompt from what goes wrong, then run the rest.
+
+### Headless and goal runs with omp
+
+omp is a second agent for the same sandbox (`/sbx --agent omp`); the rules above hold, the knobs differ. Check `omp --help` before writing flags into a repo.
+
+| Need | Claude Code | omp |
+|-|-|-|
+| One headless turn | `claude -p "…"` | `omp -p "…"` (`--mode json` for events; `--no-title`) |
+| Resume a conversation | `--resume <id>` | `--session-id <lowercase uuid>` (opens or creates it), `--continue`, `--resume [id]` |
+| Bound the run | `--max-turns`, `--max-budget-usd` | `--max-time <duration>`, `--max-cost <usd>` (print mode exits 3 when the cost cap stops it), `--warn-cost`; no turn limit |
+| Approvals | `--permission-mode …`, `--dangerously-skip-permissions` | `--approval-mode always-ask\|always-ask-cached\|write\|yolo`, `--auto-approve`; the sandbox launcher forces `yolo` |
+| Read-only turn | `--permission-mode plan` | `--no-tools --tools read,grep,glob` (no bash, no MCP tools) |
+| Goal | `/goal <condition>`; a prompt-based Stop hook re-checks it after every turn | `/goal <objective>` interactively, or `omp --goal "<objective>"` at launch (interactive only) |
+
+**A goal is not held open in print mode.** omp continues a goal automatically only in the modes listed in its `goal.continuationModes` setting (default `["interactive"]`; `"rpc"` can be added). `omp -p` is not among them, so a headless `-p` run is one agent run that ends when the agent stops, whether or not the objective is met. Put the proof command and the stop rule in the prompt, bound it with `--max-time` and `--max-cost`, and check the result afterwards (section 8); for a loop that keeps going until the goal is met, run the interactive goal in the sandbox (`sbx run --name <sandbox> -- --goal "<objective>"`). The approval line and the proof requirements of the goal text apply unchanged. omp has no equivalent of Claude Code's Stop hook gate; the rule "done is enforced by a check" is carried by the prompt and the review.
 
 ## 6. Rollback points and context hygiene
 
