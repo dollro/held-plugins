@@ -1,0 +1,71 @@
+# Line: from the people to the wall display (south-north), camera east of it. Locked camera, f/8, so the display stays sharp and trackable.
+name = "meeting"
+brief = "S04: three people in front of a blank wall display, locked camera."
+fps = 24
+aspect = "16:9"
+sensor = "full_frame"
+look = "Photoreal commercial. Soft overcast window light from the right, neutral walls, natural skin, subtle film grain."
+
+[place]
+kit = "room"
+width = 8.0
+depth = 7.0
+door = "west"
+window = "east"
+furniture = "none"
+describe = "a small modern meeting room with a plain wooden table and one large display on the back wall"
+
+[[set]]                      # table
+box = [2.4, 1.1, 0.74]
+at = [0.0, 0.6, 0.0]
+shade = 0.38
+
+[[cast]]
+id = "mara"
+color = "red"
+height = 1.70
+role = "a woman in her thirties in a dark red sweater"
+ref = "mara.png"
+at = [-1.05, 2.9]
+face = "jonas"
+
+[[cast]]
+id = "jonas"
+color = "green"
+height = 1.30                # seated
+role = "a man in his forties in a dark green shirt"
+ref = "jonas.png"
+at = [-0.35, -0.35]
+face = [0.0, 3.4]
+
+[[cast]]
+id = "aylin"
+color = "yellow"
+height = 1.28                # seated
+role = "a woman in her twenties in a mustard yellow cardigan"
+ref = "aylin.png"
+at = [0.98, -0.35]
+face = [0.0, 3.4]
+
+[[cast]]
+id = "display"
+name = "the wall display"
+kind = "box"
+color = "cyan"
+size = [1.92, 0.04, 1.08]    # 16:9 like the UI render
+role = "a large wall display, switched on but completely blank, matte neutral grey, thin black frame, no text, no interface"
+at = [0.3, 3.44, 1.02]
+
+[[shots]]
+name = "S04 team"
+end = 4.0
+lens = 50
+fstop = 8
+feel = "tripod"
+subject = "display"
+keep = ["display", "mara"]
+action = "Mara stands beside the blank wall display and looks at Jonas. Jonas and Aylin sit with their backs to the camera. Jonas nods slowly, Aylin leans forward a little. Nobody crosses in front of the display."
+[[shots.camera]]
+move = "locked_off"
+at = [0.35, -2.6, 1.55]
+look = "display"

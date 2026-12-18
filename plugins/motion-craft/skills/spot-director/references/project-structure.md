@@ -1,0 +1,58 @@
+# Project structure, naming and handoffs
+
+## Folder layout
+
+```text
+<project>/
+  .mcp.json        # blender server (optional if registered at user scope)
+  CLAUDE.md        # project decisions; points to this skill
+  brief.md         # concept, audience, platform, claim
+  shotlist.yaml    # single source of truth: durations, status, takes, costs, approvals
+  look.yaml        # look in words, copied into every video prompt
+  learnings.md     # what worked and what failed, per run
+  refs/            # approved images: characters/, props/, locations/, look/
+  shots/           # blockout TOML files
+  output/<gen>/    # blockout output: reference.mp4, plates, sheets, prompt.txt, references.txt
+  ui/              # HyperFrames project and renders
+  prompts/         # video and image prompts, versioned (<gen>_v<n>.txt)
+  gen/             # takes as delivered + JSON sidecar each (prompt rev, refs, model, seed, cost)
+  conform/         # DNxHR transcodes, composited displays
+  audio/           # WAV stems: dialog/, music/, sfx/
+  qa/              # comparison sheets, ffprobe output
+  delivery/        # exports per format
+```
+
+Templates: `../examples/shotlist.yaml`, `../examples/look.yaml`.
+
+## Conventions
+
+- 24 fps, 1920 x 1080 everywhere so no step converts. 9:16 is its own version: own Blender camera, own UI composition, never a crop of 16:9.
+- Generation = one Seedance run: whole seconds, 4 to 30 s. Put shots with the same person and place into one generation. Need a shorter shot? Generate longer and trim.
+- IDs: shots `S01`, generations by place name (`office`, `meeting`), takes `<gen>_take03.mp4`.
+- A reference file name equals its prompt tag, spelled exactly as saved on the platform (typos included).
+- Status per generation: `concept -> blockout -> refs -> prompt -> draft -> final -> comp -> done`.
+
+## Handoff formats
+
+| From -> to | Format |
+|---|---|
+| Blender -> Seedance | `reference.mp4`, H.264, exact generation length, plus first frame PNG |
+| Blender -> image model | `plate_s<shot>_<t>s.png`, grey set without figures |
+| Blender -> compositing | display corners per frame, JSON (`scripts/corners.py`) |
+| HyperFrames -> insert / Resolve | MP4 for insert and full-frame shots; MOV ProRes 4444 with alpha (html/body background unfilled) or PNG sequence for overlays |
+| Seedance -> Resolve | archive MP4 as delivered, DNxHR HQ for Resolve, JSON sidecar |
+| Audio -> Resolve | WAV 48 kHz 24 bit, split into dialogue, music, effects |
+
+## Example SaaS spot (30 s, seven shots)
+
+| Shot | s | Content | Type | Generation |
+|---|---|---|---|---|
+| S01 | 4 | Person at a desk, everyday problem | real | office |
+| S02 | 4 | Over the shoulder onto the blank laptop display, locked camera | bridge | office |
+| S03 | 7 | Core feature full frame, one click path | ui | HyperFrames |
+| S04 | 4 | Team in front of a blank wall display | bridge | meeting |
+| S05 | 5 | Result as kinetic type | ui | HyperFrames |
+| S06 | 3 | Same person relieved (4 s generated, 3 s used) | real | office |
+| S07 | 3 | Logo, claim, URL | endcard | HyperFrames |
+
+S01, S02 and S06 share one 12 s generation; S04 is a 4 s generation. Shot files: `../examples/shots/office.toml`, `../examples/shots/meeting.toml`. The cut S02 -> S03 matters most: S03 starts in the same UI state the display shows in S02. First test of a new setup: only S02 + S03.

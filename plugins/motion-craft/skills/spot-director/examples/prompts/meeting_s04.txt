@@ -1,0 +1,26 @@
+New live-action shot, 4 seconds, one continuous take.
+
+REFERENCE
+@Video1 is a coarse blockout. Follow it exactly for camera position, lens perspective, and for where each subject is, how large it is in frame and which way it faces. Never copy how it looks.
+
+COLOUR KEY
+The red and black striped capsule is Mara, @Image1. The green and black striped capsule is Jonas, @Image2. The yellow and black striped capsule is Aylin, @Image3. Use these images for face, hair and clothing only.
+The cyan box is the wall display.
+The grey geometry is the meeting room, @Image4. Use @Image4 for layout, materials and light only.
+
+RULES
+No capsule, stripe, coloured block or grey blockout geometry appears in the result.
+The capsules carry no body motion. Everyone moves slightly, each at their own pace, and keeps the position and facing of their capsule.
+
+LOOK
+Photoreal commercial, live action, not a 3D render. Full-frame digital cinema camera, spherical prime lenses, 24 fps, 180-degree shutter. Overcast daylight through one window on the right side of the room, soft shadow edge, visible falloff across the room. Neutral walls and oak, dark red as the strongest colour. Skin with pores, fine hair and slight unevenness. Subtle film grain.
+
+SCENE
+A small meeting room. Mara stands to the left of a large wall display and faces the table. Jonas and Aylin sit at the table with their backs to the camera.
+
+SHOT, 0:00 to 0:04, medium wide, 50 mm, locked off, deep focus:
+The wall display is on but blank: one uniform matte neutral grey surface, thin black frame, all four corners visible for the whole shot. Nothing is displayed. No text, icons, interface or logo on it. Nobody crosses in front of it.
+Mara looks at Jonas and waits. At 0:01 Jonas nods once, slowly. Aylin leans forward a little and turns her head toward him. Mara's shoulders relax.
+
+SOUND
+Room tone only. No music, no speech, no subtitles.
