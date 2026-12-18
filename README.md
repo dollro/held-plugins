@@ -27,9 +27,24 @@ to browse and enable what you want.
 
 Pull updates with `claude plugin marketplace update held-plugins`.
 
+### omp
+
+[omp](https://github.com/can1357/oh-my-pi) reads the same catalog
+(`.claude-plugin/marketplace.json`), so no separate install source is needed:
+
+```bash
+omp plugin marketplace add dollro/held-plugins
+omp plugin install <plugin-name>@held-plugins   # --scope project for one repo only
+omp plugin marketplace update held-plugins      # refresh the catalog
+omp plugin upgrade                              # reinstall plugins with a newer version
+```
+
+Inside a session: `/marketplace` to browse and install, then `/reload-plugins`.
+
 Skills load on their own when a task matches their description; you can also
-call them directly as `/<skill-name>`. Agents are used by asking for them ("let
-the fullstack-engineer build …").
+call them directly as `/<skill-name>` (Claude Code) or `/skill:<skill-name>`
+(omp). Agents are used by asking for them ("let the fullstack-engineer build …").
+In omp, agents run on the session's model (their `model: opus` is ignored).
 
 ## Plugins
 
@@ -208,6 +223,8 @@ them and install the replacements by hand:
 claude plugin validate .                     # check marketplace + all plugins
 claude plugin marketplace add ./             # register this checkout locally
 claude --plugin-dir ./plugins/<plugin-name>  # try one plugin without installing
+omp plugin marketplace add ./                # same for omp
+omp --plugin-dir ./plugins/<plugin-name>     # try one plugin in omp
 ```
 
 See [CLAUDE.md](CLAUDE.md) for the repository layout, the `SKILL.md` format,

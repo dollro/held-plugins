@@ -46,6 +46,16 @@ description: <one-line trigger description>
 <skill instructions>
 ```
 
+### Harness compatibility
+
+Plugins must work in Claude Code and in omp (which reads the same catalog and plugin layout):
+
+- Keep one catalog at `.claude-plugin/marketplace.json`; no `.omp-plugin/` copy.
+- omp runs skills as `/skill:<name>` and does not substitute `$ARGUMENTS`: a skill that takes an argument says so ("in omp, the text after the command").
+- Name both question tools where a skill asks the user: AskUserQuestion (Claude Code), `ask` (omp).
+- Subagent dispatch: name both (Claude Code: Agent tool with `subagent_type`; omp: `task` tool). omp rejects a per-call `model` by default and ignores an agent's frontmatter `model`, so never make a skill depend on either.
+- Avoid `${CLAUDE_PLUGIN_ROOT}` and hooks; refer to files relative to the skill's base directory.
+
 ### Versioning
 
 - Version each plugin independently in both `plugin.json` and `marketplace.json`
