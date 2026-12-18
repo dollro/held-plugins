@@ -1,0 +1,6 @@
+# Look in words. Copied verbatim into the LOOK block of every video prompt of the spot.
+light: {key: "overcast window, subject's right side", hardness: "soft shadow edge", fill: "warm desk lamp in the background, dimmer"}
+camera: {sensor: full frame, lenses: "spherical primes, 50 and 85 mm", shutter: 180 degrees}
+colour: {base: "neutral walls, oak", accent: "dark red"}
+texture: ["skin pores and fine hair", "scuffed wall", "opened envelopes", "subtle film grain"]
+avoid: ["haze", "strong backlight on the display", "lens flare", "readable text"]

@@ -1,0 +1,34 @@
+New live-action shot, 12 seconds, three shots with hard cuts.
+
+REFERENCE
+@Video1 is a coarse blockout. Follow it exactly for camera position, camera movement, lens perspective, cut timing, and for where each subject is, how large it is in frame and which way it faces. Never copy how it looks.
+
+COLOUR KEY
+The red and black striped capsule is Mara, @Image1. Use @Image1 for her face, hair and clothing only, never for pose or background.
+The black box with the cyan panel is the open laptop, @Image3. The cyan panel is its display.
+The grey geometry is the office, @Image2. Use @Image2 for room layout, materials and light only.
+
+RULES
+No capsule, stripe, coloured block or grey blockout geometry appears in the result.
+The capsule carries no body motion. Mara moves like a real person while keeping the position and facing of her capsule.
+
+LOOK
+Photoreal commercial, live action, not a 3D render. Full-frame digital cinema camera, spherical prime lenses, 24 fps, 180-degree shutter. Overcast daylight through one window on Mara's right side, soft shadow edge, visible falloff across the room. One warm desk lamp in the background, dimmer than the window. Neutral walls and oak, dark red as the only strong colour. Skin with pores, fine hair and slight unevenness. Subtle film grain.
+
+CHARACTER
+Mara, early thirties, dark red sweater. Tired at the start, relieved in the last shot. She does not speak.
+
+SCENE
+A small lived-in office in the late afternoon. Mara sits at the desk facing the laptop. The window is on her right. Two opened envelopes lie beside the laptop.
+
+SHOT 1, 0:00 to 0:04, medium wide, seated eye level, 50 mm, very slow push in:
+Mara reads on the laptop. She stops, exhales through her nose and presses two fingers against her temple. Her shoulders drop a little. Her eyes stay on the laptop.
+
+SHOT 2, 0:04 to 0:08, over her right shoulder, 50 mm, locked off, deep focus:
+Her shoulder is at the left edge of the frame, the laptop fills the centre. The display is on but blank: one uniform matte neutral grey surface, faintly lit, thin black bezel, all four corners visible for the whole shot. Nothing is displayed. No text, icons, interface, cursor, logo or reflection of a person on it. Her hands rest on the desk beside the laptop and never cross the display. Only her breathing moves.
+
+SHOT 3, 0:08 to 0:12, close, seated eye level, 85 mm, very slow push in, shallow depth of field:
+Mara leans back. Her eyes go from the laptop to the window on her right. The tension leaves her jaw, then a small unforced smile on one side of the mouth. One slow blink.
+
+SOUND
+Room tone and quiet office ambience only. No music, no speech, no subtitles.

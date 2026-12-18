@@ -1,0 +1,108 @@
+# Style: professional commercial. Camera: dolly, no shake. Line: the person's eye axis (north-south), camera always east of it.
+name = "office"
+brief = "S01: a woman at her desk, everyday problem. S02: over-the-shoulder view of the blank laptop display, locked camera. S06: the same woman, relieved. Three shots in one generation so person and room stay consistent."
+fps = 24
+aspect = "16:9"
+sensor = "full_frame"
+look = "Photoreal commercial. Soft overcast light from the window on Mara's right side, warm desk lamp in the background, natural skin, subtle film grain."
+
+[place]
+kit = "room"
+width = 7.0
+depth = 6.0
+door = "west"
+window = "east"
+furniture = "none"
+describe = "a small modern office with a plain desk, a window on the right and a shelf at the back wall"
+
+[[set]]                      # tableplatte
+box = [1.6, 0.8, 0.04]
+at = [0.0, 0.75, 0.70]
+shade = 0.40
+[[set]]                      # tablebeine
+box = [0.06, 0.7, 0.70]
+at = [-0.72, 0.75, 0.0]
+shade = 0.34
+[[set]]
+box = [0.06, 0.7, 0.70]
+at = [0.72, 0.75, 0.0]
+shade = 0.34
+[[set]]                      # chair
+box = [0.48, 0.48, 0.45]
+at = [0.0, 0.0, 0.0]
+shade = 0.44
+[[set]]                      # shelf
+box = [1.8, 0.35, 1.9]
+at = [-1.6, 2.75, 0.0]
+shade = 0.36
+
+[[cast]]
+id = "mara"
+color = "red"
+height = 1.30                # seated
+role = "a woman in her thirties in a dark red sweater"
+ref = "mara.png"
+at = [0.0, 0.05]
+face = [0.0, 0.85]
+
+[[cast]]
+id = "laptop"
+kind = "box"
+color = "black"
+size = [0.36, 0.25, 0.02]
+role = "a slim dark grey laptop without any logo"
+at = [0.0, 0.62, 0.74]
+
+[[cast]]
+id = "display"
+name = "the laptop display"
+kind = "box"
+color = "cyan"
+size = [0.36, 0.012, 0.2025]   # 16:9 like the UI render
+role = "the open laptop display, switched on but completely blank, matte neutral grey, no text, no interface, no reflection of a person"
+at = [0.0, 0.76, 0.76]
+
+[[shots]]
+name = "S01 problem"
+end = 4.0
+lens = 50
+fstop = 2.8
+feel = "dolly"
+subject = "mara"
+keep = ["mara"]
+action = "Mara reads something on the laptop, stops, exhales once and rubs her forehead. Her shoulders drop."
+[[shots.camera]]
+move = "push_in"
+from = {size = "medium_wide", angle = 35, height = 1.15}
+distance = 0.15
+ease = "linear"
+
+[[shots]]
+name = "S02 display"
+end = 8.0
+lens = 50
+fstop = 8
+feel = "tripod"
+subject = "display"
+keep = ["display"]
+clearance = 0.10
+action = "Over Mara's right shoulder onto the blank laptop display. She sits still and breathes, her hands rest beside the laptop and never cross the display."
+[[shots.camera]]
+move = "locked_off"
+at = [0.50, -0.22, 1.24]
+look = "display"
+
+[[shots]]
+name = "S06 relief"
+end = 12.0
+lens = 85
+fstop = 2.8
+feel = "dolly"
+subject = "mara"
+keep = ["mara"]
+action = "Mara leans back, looks from the laptop to the window on her right, and a small, unforced smile appears."
+[[shots.camera]]
+move = "push_in"
+from = {size = "medium_close", angle = 20, height = 1.12, screen = [0.0, -0.12]}
+distance = 0.10
+ease = "linear"

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:#eef1f4}
+  #root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:Inter,"DejaVu Sans",sans-serif;color:#16202b}
+  #app{position:absolute;inset:0;background:#eef1f4;transform-origin:0 0}
+  .side{position:absolute;left:0;top:0;width:300px;height:1080px;background:#12303a;color:#d9e8ea;padding:44px 32px;font-size:28px;line-height:68px}
+  .side b{display:block;font-size:34px;color:#fff;margin-bottom:32px}
+  .head{position:absolute;left:360px;top:56px;font-size:46px;font-weight:700}
+  .sub{position:absolute;left:360px;top:122px;font-size:28px;color:#4d5b68}
+  .btn{position:absolute;left:1490px;top:60px;width:370px;height:88px;border-radius:12px;background:#0f7a66;color:#fff;font-size:30px;font-weight:600;line-height:88px;text-align:center}
+  .row{position:absolute;left:360px;width:1500px;height:108px;background:#fff;border-radius:12px;font-size:30px;line-height:108px;padding-left:36px}
+  .row i{position:absolute;font-style:normal;left:780px}
+  .row em{position:absolute;font-style:normal;left:1010px;width:190px;text-align:right}
+  .tag{position:absolute;right:28px;top:26px;width:200px;height:56px;border-radius:28px;font-size:28px;line-height:56px;text-align:center}
+  .open{background:#fbe3c8;color:#6b3d05}.done{background:#cdeedd;color:#0b4f35;opacity:0}
+  #sum{position:absolute;left:360px;top:930px;font-size:38px;font-weight:700}
+  #cur{position:absolute;left:0;top:0;width:44px;height:44px}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="11" data-fps="24" data-width="1920" data-height="1080">
+  <div id="app" class="clip" data-start="0" data-duration="11">
+    <div class="side"><b>Belegfluss</b>Übersicht<br>Rechnungen<br>Zahlungen<br>Berichte</div>
+    <div class="head" data-layout-allow-overflow>Offene Rechnungen</div>
+    <div class="sub" id="sub" data-layout-allow-overflow>5 Zahlungen warten auf Zuordnung</div>
+    <div class="btn" id="btn">Alle abgleichen</div>
+    <div class="row" style="top:210px">Nordlicht Studio<i>RE-1041</i><em>1.240,00 €</em><span class="tag open">offen</span><span class="tag done">bezahlt</span></div>
+    <div class="row" style="top:342px">Bäckerei Anker<i>RE-1042</i><em>318,50 €</em><span class="tag open">offen</span><span class="tag done">bezahlt</span></div>
+    <div class="row" style="top:474px">Falk Messebau<i>RE-1043</i><em>4.870,00 €</em><span class="tag open">offen</span><span class="tag done">bezahlt</span></div>
+    <div class="row" style="top:606px">Praxis Lindgrün<i>RE-1044</i><em>962,00 €</em><span class="tag open">offen</span><span class="tag done">bezahlt</span></div>
+    <div class="row" style="top:738px">Hafenkontor<i>RE-1045</i><em>2.115,00 €</em><span class="tag open">offen</span><span class="tag done">bezahlt</span></div>
+    <div id="sum"><span id="n">5</span> offen</div>
+    <svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1-3 7z" fill="#16202b" stroke="#fff" stroke-width="1.5"/></svg>
+  </div>
+</div>
+<script>
+  window.__timelines = window.__timelines || {};
+  const tl = gsap.timeline({ paused: true });
+  // 0 to 4 s: calm state, composited onto the laptop display in S02
+  tl.set("#cur", { x: 1080, y: 820 }, 0);
+  tl.to("#cur", { x: 1180, y: 560, duration: 2.4, ease: "sine.inOut" }, 1.0);
+  // from 4 s: S03, full frame
+  tl.to("#app", { scale: 1.35, x: -672, y: 0, duration: 1.2, ease: "power2.inOut" }, 4.6);
+  tl.to("#cur", { x: 1660, y: 104, duration: 1.0, ease: "power2.inOut" }, 4.8);
+  tl.to("#btn", { scale: 0.95, duration: 0.1, yoyo: true, repeat: 1 }, 6.0);
+  gsap.utils.toArray(".row").forEach((r, i) => {
+    const t = 6.4 + i * 0.35;
+    tl.to(r.querySelector(".open"), { opacity: 0, duration: 0.15 }, t);
+    tl.to(r.querySelector(".done"), { opacity: 1, duration: 0.15 }, t);
+    tl.set("#n", { textContent: String(4 - i) }, t);
+  });
+  tl.set("#sub", { textContent: "Alle Zahlungen zugeordnet" }, 7.95);
+  tl.to("#app", { scale: 1, x: 0, y: 0, duration: 0.9, ease: "power2.inOut" }, 8.1);
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

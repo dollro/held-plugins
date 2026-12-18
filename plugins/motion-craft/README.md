@@ -2,12 +2,15 @@
 
 Launch films from the same story as the keynote. motion-craft reads story-craft's reviewed `narrative.md` and a `brand-lock.md`, directs each film cut (film-60, teaser-20) beat by beat, builds it in HyperFrames, and exports one clip per beat so deck-craft can play the film's moments on the matching slides.
 
+For photoreal AI commercials (brand, story, physical product, or SaaS spots with real UI on screen), `spot-director` takes a different route: a grey Blender blockout directs camera and timing, Seedance generates the scenes, the real UI is composited onto blank displays, and the spot is finished in DaVinci Resolve.
+
 ## Modules
 
 | Skill | Job | Output |
 |-|-|-|
 | `motion-director` | Gate on a PASS narrative; pick the cut and a style; 2-3 direction options as stills; look decisions; `STORYBOARD.md` with one frame per beat and a medium per role; motion spec; animated test; full build via HyperFrames; polish | `<cut>/STORYBOARD.md`, `motion-spec.md`, `direction.md`, renders |
 | `shot-forge` | Generated footage for frames with `medium: generated`: character and continuity sheets, budget estimate and approval, one prompt per shot (no UI, text or logos in generated shots), generation via whichever video MCP is connected, critic loop with a take cap, take log | `shots/shots.json`, `shots/takes.md`, clips |
+| `spot-director` | Photoreal AI commercials and SaaS spots in ten gated phases: brief (from story-craft's `intake.md` / `narrative.md` when present), shotlist, UI render first, Blender blockout, look frame and sheets, Seedance prompts and 480p drafts, QA against the blockout, 1080p finals, screen replacement, finishing (conform, sound, loudness, AI label) | `brief.md`, `shotlist.yaml`, `look.yaml`, blockouts, takes, `delivery/` |
 | `motion-qa` | Review by a fresh reviewer, not the builder: render checks (codec, size, fps, black and frozen frames, loudness, true peak), text reading time, continuity, end card, delivery per cut; fresh read of every beat against `narrative.md`; then the beat export for the deck | findings per beat, `renders/beats/Bxx.mp4` + `.jpg`, `renders/clips.json` |
 
 In Claude Code the skills are invoked as `/motion-craft:motion-director` and so on, or picked up from the request.
@@ -59,6 +62,7 @@ The worked example for the dummy product `atlas` (fictional company Acme) runs t
 - **ffmpeg** and ffprobe for checks and the beat export.
 - Python 3.9+ with PyYAML for the checkers.
 - For generated footage: a connected video-generation MCP (any provider). Without one, shot-forge stops after the shot specs and budget; it never fakes clips.
+- spot-director additionally: Blender 5.1+ with the official Blender MCP, the `thomas-blender-blockout` skill (optional; without it scenes are built with Blender Python), an image model and Seedance 2.5 access, DaVinci Resolve, Python with `opencv-python numpy`. Setup: `skills/spot-director/references/setup-debian.md`.
 - Brand: `brand-lock.md` from deck-craft:deck-design-guide (`export_brand_lock.py`), or filled by hand from its template. HTML rendering needs the font files.
 
 Without HyperFrames, motion-director stops after the storyboard and motion spec (a dry run) and says what is missing.
@@ -92,10 +96,11 @@ python <plugin>/skills/motion-qa/scripts/export_beats.py examples/atlas --cut fi
 python <deck-craft>/skills/deck-craft/examples/atlas_keynote.py examples/atlas/renders/clips.json   # deck plays B02 and B12
 ```
 
-## Install (Claude Code)
+## Install
 
 ```bash
-claude plugin install motion-craft@held-plugins
+claude plugin install motion-craft@held-plugins   # Claude Code
+omp plugin install motion-craft@held-plugins      # omp
 ```
 
 ## Sources and credits
@@ -104,5 +109,6 @@ claude plugin install motion-craft@held-plugins
 - shot-forge adapts ideas from Shotkit by WhyStrohm (github.com/whystrohm/shotkit, Apache-2.0; notice in `NOTICE`): the critique schema (reworked for video takes with per-criterion scores and a change-approach verdict), the critique rubric and the shot validator (rewritten as `validate_shots.py` with a no-UI word list and a storyboard cross-check). It also draws on video-director's guide to generated clips (MIT) and on Claude-AI-Video-Producer-Plugin by Daniel Rosehill (github.com/danielrosehill/Claude-AI-Video-Producer-Plugin, MIT): character definition, take log, budget estimate, model recommendation. All text rewritten.
 - motion-qa adapts ideas from video-director (MIT): render check, fresh read, continuity sheets, sound balance, retiming, cutdowns. Its delivery and review checks follow the review role of HyperFrames (Apache-2.0); no HyperFrames files are copied. All text rewritten.
 - `STORYBOARD.md` is format-compatible with HyperFrames (github.com/heygen-com/hyperframes, Apache-2.0), the build backend, used as a separate plugin and never vendored. Launch-film craft (real UI, the end card, tells of a generated film) is informed by its public guidance, restated in our own words.
+- spot-director builds on the blockout workflow and published Seedance ads of Thomas Lundström: his `thomas-blender-blockout`, `image-prompt-helper` and `shotlist-director-thomas` skills (MIT) are dependencies, installed separately and never vendored.
 
 License: MIT (see `LICENSE`); third-party notices in `NOTICE`.
