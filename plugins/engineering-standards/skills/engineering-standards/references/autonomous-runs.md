@@ -17,7 +17,7 @@ Keep it interactive instead when the work is exploratory, the end state cannot b
 
 ## 0. The human decides where it runs
 
-Before any unattended run (setting a `/goal`, switching to auto mode or skipped permissions, a headless `claude -p` loop, a fan-out), ask the human with AskUserQuestion where it runs. Never decide alone, also when a skill or plan suggests autonomous execution (agent-team, prd2issues hand-offs). Options, recommended first:
+Before any unattended run (setting a `/goal`, switching to auto mode or skipped permissions, a headless `claude -p` loop, a fan-out), ask the human with AskUserQuestion (Claude Code) or `ask` (omp) where it runs. Never decide alone, also when a skill or plan suggests autonomous execution (agent-team, prd2issues hand-offs). Options, recommended first:
 
 1. **`sbx` sandbox on a worktree branch** (recommended for unattended runs): full permissions, but contained; network allowlist; no production secrets.
 2. **This host session, supervised:** auto mode or Manual, the human watching. No unattended `/goal` outside a sandbox unless explicitly chosen.

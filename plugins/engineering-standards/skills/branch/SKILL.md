@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Create a new git branch and its directory for temporary files.
 
-Argument: the branch name, `$ARGUMENTS`, in the form `<type>/<short-name>`.
+Argument: the branch name, `$ARGUMENTS`, in the form `<type>/<short-name>`. In omp (`/skill:branch <name>`) there is no `$ARGUMENTS` substitution: read it as the text after the command.
 
 1. **Check the name.** `<type>` is one of the commit types of the engineering-standards profile (feat, fix, docs, style, refactor, test, chore); `<short-name>` is lowercase kebab-case. If the type is missing or unknown, propose a corrected name and ask once. If no argument was given, propose one from the issue or task in the conversation and ask.
 2. **Check the state.** If the working tree has uncommitted changes, say so and ask whether to carry them onto the new branch or stop. If the branch already exists, stop and say so.
