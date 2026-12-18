@@ -39,7 +39,7 @@ description: "Art direction for a product UI: takes a working MVP (or a journey 
 
 ### Step 0: Read, then ask little
 
-Read silently: `DESIGN.md`, token files, component library in use, `specs/ux/` (jobs, journey, breadboards, STATUS), the frontend's routes and layout shell, `design/UPLIFT.md` if resuming. Then ask at most three questions, one at a time, AskUserQuestion with options where possible:
+Read silently: `DESIGN.md`, token files, component library in use, `specs/ux/` (jobs, journey, breadboards, STATUS), the frontend's routes and layout shell, `design/UPLIFT.md` if resuming. Then ask at most three questions, one at a time, with options where possible (AskUserQuestion in Claude Code, `ask` in omp):
 1. Who uses it and how often (daily expert tool, weekly check-in, occasional visitor)? This sets density.
 2. Three words it should feel like, and one thing it must not feel like.
 3. Reference products or sites admired (1 to 4 URLs), optional.
