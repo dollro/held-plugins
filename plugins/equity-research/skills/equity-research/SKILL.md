@@ -33,7 +33,7 @@ Professional, objective, concise, high-signal. Standard equity research terminol
 ## Full Analysis workflow
 
 1. **Identify.** Extract the ticker. Call `get_stock_info` for company name, sector, industry, market cap, current price, 52-week range, beta, dividend yield. This is the company context for every specialist prompt.
-2. **Dispatch.** Spawn all 5 specialists **in a single message** with five parallel Agent (Task) tool calls, never sequentially. Use `subagent_type: "general-purpose"` and `model: "sonnet"`. Prompts are in `references/agent-prompts.md`; fill `[TICKER]`, `[COMPANY NAME]`, the company context and `[SKILL_DIR]` (this skill's base directory) before sending.
+2. **Dispatch.** Spawn all 5 specialists **at once**, never sequentially. Claude Code: five parallel Agent (Task) tool calls in a single message, `subagent_type: "general-purpose"`, `model: "sonnet"`. omp: one `task` call with five tasks, default agent, no `model` (omp rejects a per-call model by default). Prompts are in `references/agent-prompts.md`; fill `[TICKER]`, `[COMPANY NAME]`, the company context and `[SKILL_DIR]` (this skill's base directory) before sending.
 3. **Collect.** Wait for all 5 condensed outputs.
 4. **Synthesize.** Apply the scoring rules below, then follow `references/synthesis.md` for the Investor Lens Consensus (overpriced/underpriced verdict), bull/base/bear scenarios, chance/risk ratio and executive summary, applying the analyst instincts listed there.
 5. **Write and save.** Assemble the report from `references/report-template.md` (it includes the Investor Lens Consensus section between Chapter 6 and Chance/Risk). Consolidate all agents' sources into one Sources section. Save as `[TICKER]-equity-research.md` in the current working directory.

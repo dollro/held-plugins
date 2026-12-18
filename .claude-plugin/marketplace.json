@@ -94,7 +94,7 @@
       "name": "equity-research",
       "source": "./plugins/equity-research",
       "description": "Institutional-grade equity research with chance/risk reports, DCF valuation, and investment recommendations for US-listed stocks. Adds a /equity-research skill.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "category": "analysis",
       "tags": ["stocks", "valuation", "dcf", "investment", "finance"],
       "keywords": ["equity", "stocks", "research", "valuation", "finance"]
