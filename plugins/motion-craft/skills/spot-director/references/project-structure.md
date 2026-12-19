@@ -18,8 +18,8 @@
                    #   prompts/ (<gen>.txt, <gen>-t<n>.txt per take), clips/ (<gen>-t<n>.mp4), critiques/
   conform/         # DNxHR transcodes, composited displays
   audio/           # WAV stems: dialog/, music/, sfx/
-  qa/              # comparison sheets, ffprobe output
-  delivery/        # exports per format
+  qa/              # comparison sheets, ffprobe output, review-<date>.md (motion-qa)
+  delivery/        # exports per format; beats/ + clips.json for a deck (motion-qa)
 ```
 
 Templates: `../examples/shotlist.yaml`, `../examples/look.yaml`, `../examples/gen/shots.json`.
@@ -29,6 +29,7 @@ Templates: `../examples/shotlist.yaml`, `../examples/look.yaml`, `../examples/ge
 - 24 fps, 1920 x 1080 everywhere so no step converts. 9:16 is its own version: own Blender camera, own UI composition, never a crop of 16:9.
 - Generation = one Seedance run: whole seconds, 4 to 30 s. Put shots with the same person and place into one generation. Need a shorter shot? Generate longer and trim.
 - IDs: shots `S01`, generations by place name (`office`, `meeting`), takes `gen/clips/<gen>-t3.mp4`.
+- A shot's optional `beat: B04` names the narrative beat it shows (story-craft). motion-qa's export cuts one deck clip per beat from consecutive shots of that beat; shots without a beat stay out of the deck.
 - A reference file name equals its prompt tag, spelled exactly as saved on the platform (typos included).
 - Status per generation: `concept -> blockout -> refs -> prompt -> draft -> final -> comp -> done`.
 

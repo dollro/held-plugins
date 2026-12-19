@@ -22,7 +22,7 @@
 
 - Voice-over, music and effects as separate stems (WAV 48 kHz 24 bit). Mute generated sound or split it with Ultimate Vocal Remover.
 - Loudness: -14 LUFS for social (a convention, not a documented limit), -23 LUFS for TV per EBU R 128 s1 (max -18 LUFS short-term, -1 dBTP).
-- Measure: `ffmpeg -i master.mov -af ebur128=peak=true -f null -`
+- Measure each delivery file with motion-qa: `render_checks.py <file> --shotlist shotlist.yaml --loudness social`, or `--loudness tv` for broadcast (motion-qa `references/checks.md`, Spots).
 
 ## Costs (volatile, check before each project)
 
@@ -30,7 +30,7 @@ Generation prices, draft and final tiers and worked examples are in shot-forge's
 
 ## Legal (not legal advice)
 
-- **Labelling:** Art. 50 EU AI Act applies since 2 August 2026. Cautious reading for realistic invented people and places: visible "AI" label from the first frame, repeated in video. The creative-work exemption is read narrowly for advertising.
+- **Labelling:** Art. 50 EU AI Act applies since 2 August 2026. Cautious reading for realistic invented people and places: visible "AI" label from the first frame, repeated in video. The creative-work exemption is read narrowly for advertising. motion-qa checks the label on every delivery file.
 - **Misleading claims (German UWG section 5):** show only existing features; mark shortened flows and loading times as shortened.
 - **Testimonials:** never present generated people as customers or give them quotes.
 - **References:** only own, licensed or self-generated images. ShotDeck: look, never upload.

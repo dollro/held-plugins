@@ -3,16 +3,18 @@
 project: belegfluss-spot
 format: {aspect: "16:9", fps: 24, size: [1920, 1080], duration_s: 30}
 feature: "Reconcile open invoices with one click"   # one feature per spot
+audio: vo+music         # none|music|vo|vo+music, for motion-qa's clips.json
 generations:            # one entry = one Seedance run (whole seconds, 4 to 30 s)
   office:  {shots: [S01, S02, S06], duration_s: 12, blockout: shots/office.toml,  prompt: gen/prompts/office.txt,  status: blockout}
   meeting: {shots: [S04],           duration_s: 4,  blockout: shots/meeting.toml, prompt: gen/prompts/meeting.txt, status: blockout}
 # status: concept|blockout|refs|prompt|draft|final|comp|done
+# beat: optional narrative beat (story-craft) the shot shows; motion-qa exports one deck clip per beat
 shots:
-  - {id: S01, frames: 96,  type: real,    source: office,  from_s: 0, content: "Mara, everyday problem"}
-  - {id: S02, frames: 96,  type: bridge,  source: office,  from_s: 4, ui: "ui.mp4 0 to 4 s", content: "View of the laptop, locked camera"}
-  - {id: S03, frames: 168, type: ui,      source: ui.mp4,  from_s: 4, content: "Reconciliation, one click"}
+  - {id: S01, frames: 96,  type: real,    source: office,  from_s: 0, beat: B02, content: "Mara, everyday problem"}
+  - {id: S02, frames: 96,  type: bridge,  source: office,  from_s: 4, beat: B05, ui: "ui.mp4 0 to 4 s", content: "View of the laptop, locked camera"}
+  - {id: S03, frames: 168, type: ui,      source: ui.mp4,  from_s: 4, beat: B05, content: "Reconciliation, one click"}
   - {id: S04, frames: 96,  type: bridge,  source: meeting, from_s: 0, ui: "end state", content: "Team in front of wall display"}
-  - {id: S05, frames: 120, type: ui,      source: metric.mp4, content: "Result as kinetic type"}
+  - {id: S05, frames: 120, type: ui,      source: metric.mp4, beat: B08, content: "Result as kinetic type"}
   - {id: S06, frames: 72,  type: real,    source: office,  from_s: 8, content: "Mara, relieved, 3 of 4 s used"}
-  - {id: S07, frames: 72,  type: endcard, source: endcard.mp4, content: "Logo, claim, URL"}
+  - {id: S07, frames: 72,  type: endcard, source: endcard.mp4, beat: B12, content: "Logo, claim, URL"}
 approvals: []   # {what, by, date}

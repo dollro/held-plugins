@@ -9,7 +9,7 @@
 
 ## Status model
 
-Each generation in `shotlist.yaml` moves through `concept -> blockout -> refs -> prompt -> draft -> final -> comp -> done`. Advance only when the phase gate in SKILL.md is met. Log every approval as `{what, by, date}` under `approvals`.
+Each generation in `shotlist.yaml` moves through `concept -> blockout -> refs -> prompt -> draft -> final -> comp -> done`. Advance only when the phase gate in SKILL.md is met; `done` needs motion-qa's review of the delivery files without an open P0. Log every approval as `{what, by, date}` under `approvals`.
 
 ## Approval requests
 

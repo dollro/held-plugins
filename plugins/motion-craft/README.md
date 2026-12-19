@@ -11,7 +11,7 @@ For photoreal AI commercials (brand, story, physical product, or SaaS spots with
 | `motion-director` | Gate on a PASS narrative; pick the cut and a style; 2-3 direction options as stills; look decisions; `STORYBOARD.md` with one frame per beat and a medium per role; motion spec; animated test; full build via HyperFrames; polish | `<cut>/STORYBOARD.md`, `motion-spec.md`, `direction.md`, renders |
 | `shot-forge` | Generated footage for both directors: motion-director's `generated` frames (storyboard mode) or spot-director's blockout-directed generations (shotlist mode). Character sheets and reference stills, budget estimate and approval (per run for spots), 480p drafts before 1080p finals, prompts without UI, text or logos, generation via whichever video MCP is connected (Seedance profile included), critic loop that names the fault and its layer, take cap, take log | `shots.json`, `takes.md`, `critiques/`, clips |
 | `spot-director` | Photoreal AI commercials and SaaS spots in ten gated phases: brief (from story-craft's `intake.md` / `narrative.md` when present), shotlist, UI render first, Blender blockout, look and references, generation through shot-forge (drafts, QA against the blockout, finals), screen replacement, finishing (conform, sound, loudness, AI label) | `brief.md`, `shotlist.yaml`, `look.yaml`, blockouts, `gen/`, `delivery/` |
-| `motion-qa` | Review by a fresh reviewer, not the builder: render checks (codec, size, fps, black and frozen frames, loudness, true peak), text reading time, continuity, end card, delivery per cut; fresh read of every beat against `narrative.md`; then the beat export for the deck | findings per beat, `renders/beats/Bxx.mp4` + `.jpg`, `renders/clips.json` |
+| `motion-qa` | Review by a fresh reviewer, not the builder, for launch films and spots: render checks (codec, size, fps, black and frozen frames, loudness incl. broadcast, true peak), text reading time, continuity, end card, delivery per cut or format; for spots also AI label, screen composite, claims; fresh read against `narrative.md` or the brief; then the beat export for the deck | findings per beat or shot, `beats/Bxx.mp4` + `.jpg` and `clips.json` (in `renders/`, or `delivery/` for a spot) |
 
 In Claude Code the skills are invoked as `/motion-craft:motion-director` and so on, or picked up from the request.
 
@@ -48,7 +48,7 @@ deck-craft: build / check / render    → motion spec → animated test → buil
 | 5a | deck-craft:deck-keynote → deck-craft | `narrative.md` (cut keynote), `clips.json` | `storyboard.md`, `.pptx` |
 | 5b | motion-craft:motion-director | `narrative.md` (film cuts), `brand-lock.md` | `<cut>/STORYBOARD.md`, motion spec, build |
 | 5c | motion-craft:shot-forge | frames with `medium: generated` | `shots/shots.json`, takes, clips |
-| 6 | motion-craft:motion-qa | renders, `narrative.md` | `renders/beats/*`, `clips.json` |
+| 6 | motion-craft:motion-qa | renders, `narrative.md` (a spot: delivery files, `shotlist.yaml`) | `renders/beats/*`, `clips.json` (a spot: `delivery/`) |
 | 7 | deck-craft (again) | `clips.json` | video slides on the matching beats |
 
 Each plugin works alone: deck-craft keeps short inline story rules (and runs in the PowerPoint add-in), motion-craft needs a reviewed `narrative.md` but nothing else from deck-craft except an optional brand lock.
@@ -91,6 +91,7 @@ python <plugin>/skills/motion-director/scripts/check_storyboard.py examples/atla
 python <plugin>/scripts/validate_shots.py examples/atlas/shots/shots.json --storyboard examples/atlas/film-60/STORYBOARD.md
 python <plugin>/scripts/validate_shots.py skills/spot-director/examples/gen/shots.json --shotlist skills/spot-director/examples/shotlist.yaml
 python <plugin>/scripts/test_validate_shots.py
+python <plugin>/skills/motion-qa/scripts/test_export_beats.py    # incl. spot delivery: --shotlist, tv loudness
 # no HyperFrames render at hand: a labelled test-fixture film stands in for it
 python <plugin>/skills/motion-qa/scripts/make_test_film.py examples/atlas --cut film-60 --size 1920x1080
 python <plugin>/skills/motion-qa/scripts/render_checks.py examples/atlas/renders/film-60.mp4 --storyboard examples/atlas/film-60/STORYBOARD.md

@@ -1,23 +1,34 @@
 #!/usr/bin/env python3
-"""Cut one clip per beat from a rendered film, with a poster, and write renders/clips.json for deck-craft.
+"""Cut one clip per beat from a rendered film, with a poster, and write clips.json for deck-craft.
 
 Usage:
   export_beats.py <motion-root> --cut film-60 [--storyboard <cut>/STORYBOARD.md]
                   [--film renders/<cut>.mp4] [--out renders/beats] [--beats B02,B12]
                   [--ffmpeg /path/to/ffmpeg]
+  export_beats.py <spot-root> --cut spot-30 --shotlist shotlist.yaml
+                  [--film delivery/<cut>.mp4] [--out delivery/beats] [--beats B02,B12]
 
-Reads the frames of STORYBOARD.md (beat, start, duration; a missing start = sum of the
-previous durations), cuts [start, start + duration) of each frame from the film with a
-re-encode (H.264 -preset veryfast, yuv420p, AAC if the film has sound, +faststart) and writes
+Storyboard mode (motion-director): reads the frames of STORYBOARD.md (beat, start, duration;
+a missing start = sum of the previous durations), one window per frame. Writes
+<motion-root>/renders/clips.json.
+
+Shotlist mode (spot-director): reads shotlist.yaml (format.fps, shots in film order with
+`frames` and an optional narrative `beat`). Consecutive shots of one beat form one window;
+shots without a beat are not exported; a beat in two separate runs of shots is an error.
+Writes <spot-root>/delivery/clips.json. Needs PyYAML.
+
+Cuts [start, start + duration) of each window from the film with a re-encode (H.264
+-preset veryfast, yuv420p, AAC if the film has sound, +faststart) and writes
 <out>/<beat>.mp4 plus <out>/<beat>.jpg (first stable, non-black frame from ~0.3 s in).
-Merges the entries into <motion-root>/renders/clips.json (same beat + cut replaced, others
-kept, sorted by cut then beat). Paths in clips.json are relative to the motion root.
+Merges the entries into clips.json (same beat + cut replaced, others kept, sorted by cut then
+beat). Paths in clips.json are relative to the root.
 
-audio field: "none" when the film has no audio stream, else frontmatter `audio:` of
-STORYBOARD.md (none | music | vo | vo+music), default "music".
+audio field: "none" when the film has no audio stream, else `audio:` of the STORYBOARD.md
+frontmatter or of shotlist.yaml (none | music | vo | vo+music), default "music".
 
 Prints one line per clip (`B02 · 6.0 s · renders/beats/B02.mp4`); problems as
-`id · problem → fix`. Exit 0 = all clips written, 1 = error. Stdlib only; needs ffmpeg + ffprobe.
+`id · problem → fix`. Exit 0 = all clips written, 1 = error. Stdlib only (PyYAML for
+--shotlist); needs ffmpeg + ffprobe.
 """
 import argparse
 import json
@@ -30,6 +41,7 @@ import sys
 
 AUDIO_VALUES = ("none", "music", "vo", "vo+music")
 BEAT_RE = re.compile(r"^B\d\d$")
+SHOT_RE = re.compile(r"^S\d\d$")
 FRAME_RE = re.compile(r"^##\s+Frame\s+(\d+)\s*(?:[—–-]\s*(.*))?$")
 BULLET_RE = re.compile(r"^\s*[-*]\s+([A-Za-z_][\w-]*)\s*:\s*(.*)$")
 END_TOLERANCE_S = 0.1  # film may be this much shorter than the storyboard before it is an error
@@ -118,7 +130,7 @@ def read_storyboard(path):
         if beat in seen:
             raise StoryboardError(f"{label} · beat {beat} appears twice → one frame per beat")
         seen.add(beat)
-        fr["beat"] = beat
+        fr["beat"] = fr["id"] = beat
         try:
             dur = parse_seconds(fr.get("duration"))
             start = parse_seconds(fr.get("start"))
@@ -131,6 +143,80 @@ def read_storyboard(path):
         fr["end"] = fr["start"] + dur
         t = fr["end"]
     return meta, frames
+
+
+def read_shotlist(path):
+    """Return (meta, shots) from spot-director's shotlist.yaml, shaped like read_storyboard.
+    meta: format 'WxH', fps, duration, audio. Each shot: {n, id, beat or None, type, start,
+    duration, end} in film order, timed by `frames` at format.fps."""
+    if not os.path.isfile(path):
+        raise StoryboardError(f"no shotlist at {path}")
+    try:
+        import yaml
+    except ImportError:
+        raise StoryboardError("shotlist mode needs PyYAML → pip install pyyaml")
+    with open(path, encoding="utf-8") as f:
+        try:
+            data = yaml.safe_load(f) or {}
+        except yaml.YAMLError as e:
+            raise StoryboardError(f"{path} is not valid YAML ({e})")
+    fmt = data.get("format") or {}
+    fps = fmt.get("fps")
+    if not isinstance(fps, (int, float)) or fps <= 0:
+        raise StoryboardError("format.fps missing → add 'format: {fps: 24, ...}' to shotlist.yaml")
+    meta = {"fps": float(fps)}
+    size = fmt.get("size")
+    if isinstance(size, (list, tuple)) and len(size) == 2:
+        meta["format"] = f"{size[0]}x{size[1]}"
+    if fmt.get("duration_s"):
+        meta["duration"] = f"{fmt['duration_s']}s"
+    if data.get("audio"):
+        meta["audio"] = str(data["audio"])
+    shots, t, seen = [], 0.0, set()
+    for n, s in enumerate(data.get("shots") or [], 1):
+        sid = str(s.get("id", ""))
+        if not SHOT_RE.match(sid):
+            raise StoryboardError(f"shot {n} · id {sid!r} not shaped S01 → fix shotlist.yaml")
+        if sid in seen:
+            raise StoryboardError(f"{sid} · appears twice → one entry per shot")
+        seen.add(sid)
+        beat = s.get("beat")
+        if beat is not None and not BEAT_RE.match(str(beat)):
+            raise StoryboardError(f"{sid} · beat {beat!r} not shaped B01 → the narrative beat ID, or leave it out")
+        frames = s.get("frames")
+        if not isinstance(frames, int) or frames <= 0:
+            raise StoryboardError(f"{sid} · frames missing or not a positive whole number → add 'frames: 96'")
+        dur = frames / meta["fps"]
+        shots.append({"n": n, "id": sid, "beat": str(beat) if beat else None, "type": s.get("type"),
+                      "start": t, "duration": dur, "end": t + dur})
+        t += dur
+    if not shots:
+        raise StoryboardError(f"{path}: no shots")
+    return meta, shots
+
+
+def beat_windows(shots):
+    """One window per beat from consecutive shots that share it: {beat, id, shots, start, duration, end}."""
+    windows, done = [], set()
+    for s in shots:
+        b = s["beat"]
+        if not b:
+            continue
+        if windows and windows[-1]["beat"] == b and abs(windows[-1]["end"] - s["start"]) < 1e-6:
+            w = windows[-1]
+            w["shots"].append(s["id"])
+            w["end"] = s["end"]
+            w["duration"] = w["end"] - w["start"]
+            continue
+        if b in done:
+            raise StoryboardError(f"{s['id']} · beat {b} appears again after other shots → one run of shots per beat; "
+                                  "give the later shots their own beat or none")
+        done.add(b)
+        windows.append({"beat": b, "id": b, "shots": [s["id"]], "start": s["start"], "duration": s["duration"],
+                        "end": s["end"]})
+    if not windows:
+        raise StoryboardError("no shot carries a beat → add 'beat: B03' to the shots that show a narrative beat")
+    return windows
 
 
 def storyboard_end(frames):
@@ -275,31 +361,39 @@ def export_clip(ffmpeg, film, start, duration, out_mp4, has_audio, fps=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("root", help="motion project root (holds <cut>/STORYBOARD.md and renders/)")
-    ap.add_argument("--cut", required=True, help="cut name, e.g. film-60")
-    ap.add_argument("--storyboard", help="default <root>/<cut>/STORYBOARD.md")
-    ap.add_argument("--film", help="default <root>/renders/<cut>.mp4")
-    ap.add_argument("--out", help="clip folder, default <root>/renders/beats")
-    ap.add_argument("--beats", help="comma list of beats to export, default all frames")
+    ap.add_argument("root", help="motion project root (<cut>/STORYBOARD.md, renders/) or spot project root "
+                                 "(shotlist.yaml, delivery/)")
+    ap.add_argument("--cut", required=True, help="cut name, e.g. film-60 or spot-30")
+    src = ap.add_mutually_exclusive_group()
+    src.add_argument("--storyboard", help="default <root>/<cut>/STORYBOARD.md")
+    src.add_argument("--shotlist", help="spot-director's shotlist.yaml (relative to root); switches to delivery/")
+    ap.add_argument("--film", help="default <root>/renders/<cut>.mp4, with --shotlist <root>/delivery/<cut>.mp4")
+    ap.add_argument("--out", help="clip folder, default <root>/renders/beats, with --shotlist <root>/delivery/beats")
+    ap.add_argument("--beats", help="comma list of beats to export, default all")
     ap.add_argument("--ffmpeg", help="path to ffmpeg (ffprobe is looked up next to it)")
     a = ap.parse_args(argv)
 
     root = os.path.abspath(a.root)
     resolve = lambda p, default: os.path.abspath(p if p and os.path.isabs(p) else os.path.join(root, p or default))
-    sb_path = resolve(a.storyboard, os.path.join(a.cut, "STORYBOARD.md"))
-    film = resolve(a.film, os.path.join("renders", a.cut + ".mp4"))
-    out_dir = resolve(a.out, os.path.join("renders", "beats"))
-    clips_json = os.path.join(root, "renders", "clips.json")
+    base = "delivery" if a.shotlist else "renders"
+    src_path = resolve(a.shotlist, "") if a.shotlist else resolve(a.storyboard, os.path.join(a.cut, "STORYBOARD.md"))
+    film = resolve(a.film, os.path.join(base, a.cut + ".mp4"))
+    out_dir = resolve(a.out, os.path.join(base, "beats"))
+    clips_json = os.path.join(root, base, "clips.json")
 
     try:
         ffmpeg, ffprobe = find_tools(a.ffmpeg)
-        meta, frames = read_storyboard(sb_path)
+        if a.shotlist:
+            meta, shots = read_shotlist(src_path)
+            frames = beat_windows(shots)
+        else:
+            meta, frames = read_storyboard(src_path)
     except (RuntimeError, StoryboardError) as e:
         print(f"– · {e}")
         return 1
 
     errors = []
-    if meta.get("cut") and meta["cut"] != a.cut:
+    if not a.shotlist and meta.get("cut") and meta["cut"] != a.cut:
         errors.append(f"– · storyboard says cut {meta['cut']!r}, export asked for {a.cut!r} → pass the matching --cut")
     audio_meta = (meta.get("audio") or "music").strip().lower()
     if audio_meta not in AUDIO_VALUES:
@@ -308,7 +402,8 @@ def main(argv=None):
     wanted = [b.strip() for b in a.beats.split(",") if b.strip()] if a.beats else [fr["beat"] for fr in frames]
     for b in wanted:
         if b not in by_beat:
-            errors.append(f"{b} · not a frame of {rel(sb_path, root)} → export only beats of cut {a.cut}")
+            errors.append(f"{b} · no {'shot carries this beat in' if a.shotlist else 'frame of it in'} "
+                          f"{rel(src_path, root)} → export only beats of cut {a.cut}")
     if not os.path.isfile(film):
         errors.append(f"– · no film at {rel(film, root)} → render the cut first (or pass --film)")
     if errors:
@@ -324,9 +419,10 @@ def main(argv=None):
         print(f"– · {rel(film, root)} has no video stream → check the render")
         return 1
     film_len = info["format_duration"] or info["duration"] or 0.0
-    sb_end = storyboard_end(frames)
+    sb_end = storyboard_end(shots if a.shotlist else frames)
     if film_len + END_TOLERANCE_S < sb_end:
-        print(f"– · film is {film_len:.2f} s, storyboard ends at {sb_end:.2f} s → re-render, or fix the frame times")
+        what = "shotlist" if a.shotlist else "storyboard"
+        print(f"– · film is {film_len:.2f} s, {what} ends at {sb_end:.2f} s → re-render, or fix the {'shot frames' if a.shotlist else 'frame times'}")
         return 1
     has_audio = info["audio"] is not None
     audio_field = audio_meta if has_audio else "none"
@@ -347,10 +443,13 @@ def main(argv=None):
             failed += 1
             continue
         if abs(dur - fr["duration"]) > 0.15:
-            print(f"{b} · clip is {dur:.2f} s, storyboard says {fr['duration']:.2f} s → check fps and frame times")
+            print(f"{b} · clip is {dur:.2f} s, {'shotlist' if a.shotlist else 'storyboard'} says "
+                  f"{fr['duration']:.2f} s → check fps and frame times")
         entries.append({"beat": b, "cut": a.cut, "file": rel(mp4, root), "poster": rel(jpg, root),
                         "duration_s": round(dur, 2), "audio": audio_field, "loopable": False})
         note = "" if how == "stable" else f" · poster: {how}"
+        if a.shotlist:
+            note = f" · {'+'.join(fr['shots'])}" + note
         print(f"{b} · {dur:.1f} s · {rel(mp4, root)}{note}")
 
     if entries:
