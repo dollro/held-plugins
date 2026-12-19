@@ -4,6 +4,7 @@ Illustrative example · Fictional company (Acme). No clip has been generated: th
 
 Provider: <connected video-generation MCP> · model: <model id> · pricing checked: <YYYY-MM-DD>, provider pricing tool
 Budget (intake.md): 600 EUR for generated footage · estimate approved by <owner> on <YYYY-MM-DD>
+Approval: budget · tiers: final only (illustrative provider without a cheaper draft resolution)
 
 ## Budget estimate
 
@@ -22,11 +23,11 @@ Cap vs budget: 27.40 of 600 EUR (about 5 %). Even at five times the illustrative
 
 ## Takes
 
-Verdict: planned · accept · revise_prompt · change_approach (approach). Prompt: the text if short, else `sha256:<first 12>` of prompts/<shot>-t<take>.txt.
+Verdict: planned · accept · revise_prompt · change_approach (approach). Tier: draft · final. Prompt: the text if short, else `sha256:<first 12>` of prompts/<id>-t<take>.txt.
 
-| Shot | Take | Provider | Model | Prompt | Params | Seed | Cost | Verdict | File |
-|---|---|---|---|---|---|---|---|---|---|
-| S01 | 1 | <provider> | <model> | prompts/S01-t1.txt (from shots.json S01) | 16:9, 6 s, 1080p, ref: characters/refs/site-manager-front.png | – | 2.40 EUR (est.) | planned | – |
+| Entry | Take | Tier | Provider | Model | Prompt | Params | Seed | Cost | Verdict | File |
+|---|---|---|---|---|---|---|---|---|---|---|
+| S01 | 1 | final | <provider> | <model> | prompts/S01-t1.txt (from shots.json S01) | 16:9, 6 s, 1080p, ref: characters/refs/site-manager-front.png | – | 2.40 EUR (est.) | planned | – |
 
 ## Spend
 

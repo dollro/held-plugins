@@ -1,6 +1,6 @@
 {
   "name": "motion-craft",
   "description": "Launch films from the same story as the keynote: reads story-craft's narrative.md and brand-lock.md, directs each cut (film-60, teaser-20) through direction options, storyboard, motion spec and an animated test, builds in HyperFrames, forges generated shots via any connected video MCP, checks the render with a fresh reviewer and exports one clip per beat (clips.json) so deck-craft can play them on the matching slides. spot-director makes photoreal AI commercials and SaaS spots: Blender blockout first, Seedance takes, real UI composited onto blank displays, finishing in DaVinci Resolve. Adds the motion-director, shot-forge, motion-qa and spot-director skills.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "license": "MIT"
 }

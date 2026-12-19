@@ -7,14 +7,14 @@ Precondition: a short, calm shot with a blank display (locked camera, f/8, 2 to 
 ```bash
 # 1. Corners in the first frame: start from the blockout export, then correct on the take.
 #    corners_first.json: {"1": [[x,y] top left, top right, bottom right, bottom left]}
-ffmpeg -ss 4 -i gen/office.mp4 -frames:v 1 first.png   # read the inner edge of the bezel
+ffmpeg -ss 4 -i gen/clips/office-t2.mp4 -frames:v 1 first.png   # read the inner edge of the bezel
 
 # 2. Test grid. If it drifts against the bezel, the take is unsuitable.
-python3 scripts/screen_insert.py gen/office.mp4 ui/renders/ui.mp4 corners_first.json /tmp/test.mp4 \
+python3 scripts/screen_insert.py gen/clips/office-t2.mp4 ui/renders/ui.mp4 corners_first.json /tmp/test.mp4 \
   --plate-start 96 --frames 96 --track --grid
 
 # 3. Real UI
-python3 scripts/screen_insert.py gen/office.mp4 ui/renders/ui.mp4 corners_first.json conform/S02.mov \
+python3 scripts/screen_insert.py gen/clips/office-t2.mp4 ui/renders/ui.mp4 corners_first.json conform/S02.mov \
   --plate-start 96 --frames 96 --track --save-corners conform/S02_corners.json
 ```
 

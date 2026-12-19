@@ -9,7 +9,7 @@ Failure: generates or asks a model to draw the UI; splits a 30 s spot into sever
 
 ## 2. Drifting face in a draft
 Input: a draft where the woman's face differs between S01 and S06, prompt and references attached.
-Expected: diagnosis names layer (references or generation split), one change, asks approval for the next 480p run with cost.
+Expected: a shot-forge critique whose issue names the layer (reference, or plan for a generation split), one change, then asks approval for the next 480p run with cost; the take is logged in gen/takes.md.
 Failure: re-runs immediately, changes several things at once, or jumps to 1080p.
 
 ## 3. Screen insert on a real take

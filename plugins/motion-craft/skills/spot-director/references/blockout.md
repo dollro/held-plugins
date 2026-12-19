@@ -78,3 +78,13 @@ blender -b output/office/office.blend -P scripts/corners.py -- display 97 192 co
 ```
 
 Use the exported corners as start values only: Seedance does not follow the blockout pixel-exactly.
+
+## Resolved defaults
+
+Where sources contradict each other:
+
+- **Figures:** the blockout skill uses rigid pills so no wrong gestures are copied; the same author's later post recommends heads, arms and legs because rigid figures cause stiff motion. Default: pills for calm shots, arms and head once a gesture drives the action.
+- **Depth of field:** the blockout skill defaults to f/2.8; unsuitable for display shots (use f/8).
+- **Bridge-shot camera:** an earlier plan pushed in toward the display and relied on planar tracking. Default now: locked camera, push added in the edit, because a lost track costs a generation.
+- **Order:** UI is built before the blockout, because it fixes display aspect and start state.
+- **Number of references:** a vendor guide says 8 to 12; creator examples use one sheet per person and place. Default: as few as possible, 3 to 6 for a SaaS spot, max 12 (shot-forge step 2).

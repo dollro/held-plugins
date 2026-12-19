@@ -1,0 +1,40 @@
+{
+  "project": "belegfluss-spot",
+  "mode": "shotlist",
+  "aspect": "16:9",
+  "approval": "per_run",
+  "resolutions": {"draft": "480p", "final": "1080p"},
+  "characters": ["../refs/characters/mara.md", "../refs/characters/jonas.md", "../refs/characters/aylin.md"],
+  "shots": [
+    {
+      "id": "office",
+      "covers": ["S01", "S02", "S06"],
+      "blockout": "../output/office/reference.mp4",
+      "display": "blank",
+      "subject": "Mara, early thirties, dark red sweater, at her desk in a small lived-in office; over her shoulder the open laptop with a blank grey display.",
+      "action": "S01 she presses two fingers against her temple; S02 her hands rest beside the laptop; S06 she leans back and the tension leaves her jaw.",
+      "camera": "Three shots as in the blockout; S02 locked off at f/8.",
+      "light": "Overcast window on Mara's right side, soft shadow edge; warm desk lamp in the background, dimmer than the window.",
+      "duration_s": 12,
+      "references": ["@Video1 ../output/office/reference.mp4", "@Image1 ../refs/characters/mara.png", "@Image2 ../refs/locations/office.png", "@Image3 ../refs/props/laptop.png"],
+      "prompt_file": "prompts/office.txt",
+      "max_takes": 3,
+      "fallback": "split"
+    },
+    {
+      "id": "meeting",
+      "covers": ["S04"],
+      "blockout": "../output/meeting/reference.mp4",
+      "display": "blank",
+      "subject": "Mara standing to the left of a large blank wall display in a small meeting room, facing the table; Jonas and Aylin at the table with their backs to the camera.",
+      "action": "Jonas nods once, slowly; Aylin leans forward and turns her head toward him; Mara's shoulders relax.",
+      "camera": "One continuous take as in the blockout: medium wide, 50 mm, locked off, deep focus.",
+      "light": "Overcast daylight through one window on the right side of the room, soft shadow edge, visible falloff across the room.",
+      "duration_s": 4,
+      "references": ["@Video1 ../output/meeting/reference.mp4", "@Image1 ../refs/characters/mara.png", "@Image2 ../refs/characters/jonas.png", "@Image3 ../refs/characters/aylin.png", "@Image4 ../refs/locations/meeting.png"],
+      "prompt_file": "prompts/meeting.txt",
+      "max_takes": 3,
+      "fallback": "drop"
+    }
+  ]
+}

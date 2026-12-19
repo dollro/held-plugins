@@ -26,17 +26,7 @@
 
 ## Costs (volatile, check before each project)
 
-fal list prices, as of December 2026:
-
-| Resolution | without reference video | with equally long reference video (calculated) |
-|---|---|---|
-| 480p | 0.22 USD/s | ~0.26 USD/s |
-| 720p | 0.47 USD/s | ~0.57 USD/s |
-| 1080p | 1.16 USD/s | ~1.39 USD/s |
-
-The reference-video column assumes its length counts too; verify on the first 4 s draft. Example spot with 16 generated seconds: three draft rounds plus one final about 35 USD, with a second final about 57 USD. HyperFrames, Blender and Resolve cost nothing per render.
-
-Other reference points (same date): Lundström's 47 s ad, three Seedance generations on Artlist, about 32 USD. A 30 s 1080p take on Higgsfield about 24 USD (80 credits per 5 s, Plus plan). Vendor prices contradict each other; record actual cost per take in `shotlist.yaml`.
+Generation prices, draft and final tiers and worked examples are in shot-forge's `references/providers.md` (Seedance profile); the actual cost of every take is in `gen/takes.md`. HyperFrames, Blender and Resolve cost nothing per render.
 
 ## Legal (not legal advice)
 

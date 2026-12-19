@@ -2,13 +2,35 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "motion-craft/shot-forge/shots.schema.json",
   "title": "Generated-footage shot specs",
-  "description": "One file per cut: motion/shots/shots.json. Each shot is one generated clip for a frame of STORYBOARD.md with medium generated or mixed. No visible UI, screens, readable text or logos inside a shot: screens are composited later from real UI recordings. Paths are relative to motion/shots/.",
+  "description": "One file per cut (storyboard mode, motion/shots/shots.json) or per spot (shotlist mode, <spot>/gen/shots.json). Each entry is one generated clip, i.e. one provider run. Storyboard mode: one entry per STORYBOARD.md frame with medium generated or mixed. Shotlist mode: one entry per generation in spot-director's shotlist.yaml, directed by a blockout reference video; it may hold several cuts. No UI, readable text or logos are generated; screens are composited later from real UI renders. Paths are relative to the directory of this file.",
   "type": "object",
-  "required": ["project", "cut", "aspect", "shots"],
+  "required": ["project", "aspect", "shots"],
   "properties": {
     "project": {"type": "string", "minLength": 1},
-    "cut": {"type": "string", "minLength": 1, "description": "Cut name from narrative.md, e.g. film-60."},
+    "mode": {
+      "type": "string",
+      "enum": ["storyboard", "shotlist"],
+      "default": "storyboard",
+      "description": "storyboard: frames of motion-director's STORYBOARD.md. shotlist: generations of spot-director's shotlist.yaml, each with a blockout reference video."
+    },
+    "cut": {"type": "string", "minLength": 1, "description": "Cut name from narrative.md, e.g. film-60. Required in storyboard mode."},
     "aspect": {"type": "string", "enum": ["16:9", "9:16", "1:1", "4:5"]},
+    "approval": {
+      "type": "string",
+      "enum": ["budget", "per_run"],
+      "default": "budget",
+      "description": "budget: the approved budget cap covers every take below it. per_run: the user confirms each paid run (model, resolution, seconds, cost) before it starts."
+    },
+    "resolutions": {
+      "type": "object",
+      "description": "Draft tier. With a draft resolution, takes are drafted there and only an accepted draft is run (or finalised) at the final resolution.",
+      "required": ["final"],
+      "additionalProperties": false,
+      "properties": {
+        "draft": {"type": "string", "minLength": 1, "description": "e.g. 480p"},
+        "final": {"type": "string", "minLength": 1, "description": "e.g. 1080p"}
+      }
+    },
     "characters": {
       "type": "array",
       "items": {"type": "string", "minLength": 1},
@@ -19,25 +41,62 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["id", "beat", "frame", "subject", "action", "camera", "light", "duration_s", "prompt"],
+        "required": ["id", "duration_s"],
+        "anyOf": [{"required": ["prompt"]}, {"required": ["prompt_file"]}],
         "properties": {
-          "id": {"type": "string", "pattern": "^S\\d{2}$"},
+          "id": {"type": "string", "pattern": "^(S\\d{2}|[a-z][a-z0-9-]*)$", "description": "S01, S02, … in storyboard mode; the generation name from shotlist.yaml (office, meeting) in shotlist mode."},
           "beat": {"type": "string", "pattern": "^B\\d{2}$"},
           "frame": {"type": "integer", "minimum": 1, "description": "Frame number N of '## Frame N' in STORYBOARD.md."},
+          "covers": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^S\\d{2}$"}, "description": "Shotlist mode: the shotlist shots cut inside this generation, in order."},
+          "blockout": {"type": "string", "minLength": 1, "description": "Shotlist mode: the blockout reference video, e.g. ../output/office/reference.mp4. Its length is the take length."},
+          "display": {"type": "string", "enum": ["none", "blank"], "default": "none", "description": "blank: the generation shows a blank display that later receives the real UI (bridge shot). Allows display words in subject, action and light."},
           "subject": {"type": "string", "minLength": 1, "description": "Who or what, with the character anchor."},
           "action": {"type": "string", "minLength": 1, "description": "One movement the model can do well."},
-          "camera": {"type": "string", "minLength": 1, "description": "Shot size, lens, angle, move (or locked off)."},
+          "camera": {"type": "string", "minLength": 1, "description": "Shot size, lens, angle, move (or locked off). In shotlist mode the blockout carries the camera; name the move only."},
           "light": {"type": "string", "minLength": 1, "description": "The scene light line, then where it falls in this shot."},
-          "duration_s": {"type": "number", "minimum": 2, "maximum": 10, "description": "Length used in the edit; generate about 1 s longer."},
+          "duration_s": {"type": "number", "minimum": 2, "maximum": 30, "description": "Storyboard mode: 2-10 s, the length used in the edit; generate about 1 s longer. Shotlist mode: whole seconds, 4-30, the blockout length."},
           "references": {"type": "array", "items": {"type": "string", "minLength": 1}},
           "prompt": {"type": "string", "minLength": 1, "description": "The full prompt sent to the provider. Positive description only."},
+          "prompt_file": {"type": "string", "minLength": 1, "description": "The prompt as a file, for long prompts (shotlist mode), e.g. prompts/office.txt."},
           "negative": {"type": "string", "description": "Negative prompt, only if the provider takes one. The one place where text, logo, screen may be named."},
           "continuity": {"type": "array", "items": {"type": "string", "minLength": 1}},
-          "max_takes": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3},
+          "max_takes": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3, "description": "Takes per entry; with a draft tier, drafts. The final run is one more take."},
           "fallback": {"type": "string", "enum": ["motion", "still_push", "drop", "split"], "description": "What replaces the shot after max_takes failures."},
           "notes": {"type": "string"}
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {"required": ["mode"], "properties": {"mode": {"const": "shotlist"}}},
+      "then": {
+        "properties": {
+          "shots": {
+            "items": {
+              "required": ["covers", "blockout"],
+              "properties": {
+                "id": {"pattern": "^[a-z][a-z0-9-]*$"},
+                "duration_s": {"type": "integer", "minimum": 4, "maximum": 30}
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "required": ["cut"],
+        "properties": {
+          "shots": {
+            "items": {
+              "required": ["beat", "frame", "subject", "action", "camera", "light"],
+              "properties": {
+                "id": {"pattern": "^S\\d{2}$"},
+                "duration_s": {"maximum": 10}
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

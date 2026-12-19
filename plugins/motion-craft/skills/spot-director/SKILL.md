@@ -26,14 +26,14 @@ This skill is the manual. SKILL.md is the control layer; the chapters are in `re
 
 ## Hard rules (MUST)
 
-1. No paid generation without the human's explicit yes for that exact run. Before asking, state model, resolution, seconds and estimated cost.
+1. No paid generation without the human's explicit yes for that exact run. Before asking, state model, resolution, seconds and estimated cost (shot-forge with `"approval": "per_run"`).
 2. The shot file (TOML) is the source of the blockout. Note -> edit file -> build -> look -> load. Never patch the built scene.
 3. Look at every contact sheet, plan and QA sheet yourself before showing anything. The automatic check misses picture faults.
 4. Never let a model render text, UI, numbers, prices or logos. They come from HyperFrames or Blender.
-5. Diagnose before re-rolling: name the fault, its layer (blockout, reference image, prompt) and exactly one change per new draft. Re-roll an identical prompt only for acting variance.
+5. Diagnose before re-rolling: shot-forge's critique names the fault, its layer (plan, blockout, reference, prompt, generation, edit, pipeline) and exactly one change per new draft. Re-roll an identical prompt only for acting variance.
 6. Draft at 480p first. 1080p only for approved drafts.
 7. Never ask for, display or store passwords or API keys. Keys via environment variables.
-8. Record every take (prompt revision, references, model, seed, cost) and every approval in `shotlist.yaml`. Report failed takes and costs honestly.
+8. Every take (prompt, references, model, seed, cost, verdict) is logged in `gen/takes.md` with its critique in `gen/critiques/`; every approval goes into `shotlist.yaml`. Report failed takes and costs honestly.
 9. Use only own, licensed or self-generated references. Never upload film-still databases (ShotDeck) to a model.
 
 ## Workflow with gates
@@ -44,10 +44,10 @@ This skill is the manual. SKILL.md is the control layer; the chapters are in `re
 | 1 | Shotlist | `references/project-structure.md` | Type each shot (real, bridge, ui, endcard, packshot); group shots into generations of whole seconds, 4 to 30 s | `shotlist.yaml` (see `examples/shotlist.yaml`) | Shotlist approved |
 | 2 | UI first (UI spots only) | `references/ui-hyperframes.md` | Build the UI render before live action: it fixes display aspect and start state | `ui/renders/` | UI texts and states approved by product owner |
 | 3 | Blockout | `references/blockout.md` | Intake round, beat table, TOML, check, build, inspect sheets, load; render `reference.mp4` on request; export display corners | `output/<gen>/` | Blockout approved in viewport or on sheets |
-| 4 | Look and references | `references/image-prompts.md` | look.yaml, plate -> location master, one sheet per person and state, product from real photos | `refs/` | Each image approved |
-| 5 | Video prompt and draft | `references/video-prompts.md` | Prompt from blockout skeleton; ask for run approval; 480p draft | `prompts/`, `gen/` | Run approved |
-| 6 | QA | `references/failure-modes.md`, `references/agent-playbook.md` | `scripts/qa_sheet.py`, diagnose, one change per draft | `qa/` | Draft approved |
-| 7 | Final | | 1080p for approved drafts only (fal: finalise via `draft_id` within 14 days) | `gen/` | Final take approved |
+| 4 | Look and references | shot-forge `references/image-prompts.md` | look.yaml; then shot-forge makes the reference stills: plate -> location master, one sheet per person and state, product from real photos | `refs/` | Each image approved |
+| 5 | Generation spec and draft | shot-forge `references/prompting-blockout.md` | Hand the generations to **shot-forge** in shotlist mode: `gen/shots.json` (one entry per generation, prompt from the blockout skeleton), `validate_shots.py --shotlist`, budget, run approval, 480p draft | `gen/` | Budget and each run approved |
+| 6 | QA | shot-forge `references/failure-modes.md`, `references/agent-playbook.md` | shot-forge's critic: `qa_sheet.py` against the blockout, critique with layer, one change per draft; then the human checks in the acceptance table | `gen/critiques/`, `qa/` | Draft approved |
+| 7 | Final | shot-forge `references/providers.md` (Seedance profile) | 1080p for accepted drafts only (fal: finalise via `draft_id` within 14 days), judged as its own take | `gen/` | Final take approved |
 | 8 | Screen replacement (UI spots only) | `references/screen-replacement.md` | Test grid first, then real UI; fallback manual planar track in Resolve | `conform/` | Composite invisible at normal speed, text readable on a phone |
 | 9 | Finishing | `references/finishing-costs-legal.md` | DNxHR conform, grade, grain, sound, loudness, AI label, export per format | `delivery/` | Final approval on target device |
 
@@ -61,8 +61,8 @@ Copy this checklist into the project's `shotlist.yaml` notes or your reply and t
 - [ ] 2 UI render approved (texts and states match the product)
 - [ ] 3 blockout approved (sheets inspected: four display corners free, display >= 40 % of frame width, 180-degree line held)
 - [ ] 4 look frame + sheets approved (checked against blockout silhouette and real product)
-- [ ] 5 run approved (model, resolution, seconds, cost stated) -> 480p draft
-- [ ] 6 QA: qa_sheet.py OK, diagnosis written, one change per draft
+- [ ] 5 gen/shots.json valid, budget and run approved (model, resolution, seconds, cost stated) -> 480p draft
+- [ ] 6 QA: qa_sheet.py OK, critique with layer written, one change per draft
 - [ ] 7 1080p final approved
 - [ ] 8 screen insert: grid test without drift, UI readable on a phone
 - [ ] 9 finishing: loudness measured, AI label present, exported per format
@@ -83,6 +83,7 @@ Copy this checklist into the project's `shotlist.yaml` notes or your reply and t
 ## Dependencies
 
 - Skill `thomas-blender-blockout` by Thomas Lundström (MIT) for blockouts; optional `image-prompt-helper` and `shotlist-director-thomas` from the same package. Not part of this skill. If missing, build scenes with Blender Python following `references/blockout.md`.
+- **shot-forge** (this plugin) runs phases 4-7: reference stills, shot specs, budget and run approval, drafts and finals, critiques, take log. Its files live in `gen/` (`references/project-structure.md`).
 - The **hyperframes plugin** for UI renders and the endcard (install it as its own plugin, as for motion-director; never copy its files in), FFmpeg, Python venv with `opencv-python numpy` for the scripts.
 
 ## Files
@@ -95,16 +96,14 @@ Copy this checklist into the project's `shotlist.yaml` notes or your reply and t
 | `references/project-structure.md` | Folder layout, shotlist schema, naming, handoff formats, example spot |
 | `references/blockout.md` | Scene briefing, blockout rules, checks, blockout API |
 | `references/ui-hyperframes.md` | UI shots, one render for two shots, endcard |
-| `references/image-prompts.md` | Look frame, location master, sheets, edits |
-| `references/video-prompts.md` | Seedance limits, block order, camera language, dialogue, references, templates |
 | `references/screen-replacement.md` | Corner points, test grid, insert, fallback |
-| `references/failure-modes.md` | Symptom -> cause -> fix -> layer |
 | `references/finishing-costs-legal.md` | Conform, sound, loudness, costs, legal |
 | `references/agent-playbook.md` | Status model, acceptance table, session organisation |
-| `scripts/qa_sheet.py` | Run it: take vs blockout comparison sheet + ffprobe check, exit 1 on mismatch |
 | `scripts/corners.py` | Run it with `blender -b`: display corners per frame as JSON |
 | `scripts/screen_insert.py` | Run it: perspective UI insert with tracking, test grid, grading parameters |
-| `examples/` | shotlist.yaml, look.yaml, two shot files, two finished prompts, a HyperFrames UI (German demo data) |
+| `examples/` | shotlist.yaml, look.yaml, two shot files, `gen/shots.json` with two finished prompts, a HyperFrames UI (German demo data) |
+| shot-forge `references/` | `image-prompts.md` (look frame, location master, sheets), `prompting-blockout.md` (Seedance block order, display sentence, references, templates), `failure-modes.md` (symptom -> cause -> fix -> layer), `providers.md` (Seedance profile, prices) |
+| `<plugin>/scripts/` | `validate_shots.py` (shots.json against shotlist.yaml), `qa_sheet.py` (take vs blockout sheet + ffprobe check, exit 1 on mismatch) |
 | `evals/scenarios.md` | Test scenarios to check the skill after changes |
 
 ## What is tested

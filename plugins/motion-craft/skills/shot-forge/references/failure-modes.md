@@ -1,27 +1,28 @@
 # Failure modes
 
-Diagnose first, then change one thing in the right layer: staging and angles in the blockout, appearance in the reference image, acting, light and sound in the prompt.
+Diagnose first, then change one thing in the right layer, and write that layer into the critique's `layer`: staging, angles and display size in the blockout, the grouping of shots in the plan, appearance in the reference image, acting, light and sound in the prompt, upload order and UI composition in the pipeline, model variance in the generation (re-run the identical prompt once). Faults in the plan or blockout go back to the director.
+
+The tables come from blockout-directed spots (shotlist mode); for storyboard-mode shots start with `generated-clips.md`, section 4.
 
 ## Contents
 - Picture and identity
 - Display and UI
 - Motion and camera
 - Prompt and platform
-- Contradictions between sources and resolved defaults
 
 ## Picture and identity
 
 | Symptom | Cause | Fix | Layer |
 |---|---|---|---|
 | Capsules, stripes or colour blocks in the picture | Rules block missing or too far down | Blocks 1 to 3 verbatim at the top; forbid every placeholder form | Prompt |
-| Person changes face or clothes | Separate generations, several face images | Merge shots into one generation, one sheet, face image first | Prompt, shotlist |
-| Two people swapped | Similar pill colours or wardrobe | Separate colours, wardrobe in pill colour | Blockout, image |
-| Room changes between shots | Several location images | One location master from the grey plate | Image |
-| Room looks like a catalogue | No traces of use | Name three concrete bits of disorder and who lives there | Image |
-| Skin looks waxy | Retouch terms, "beautiful" | Ask for pores, fine hair, asymmetry | Image |
-| Product changes shape or label | Synthetic product reference | Real photos or CAD only; packshot from Blender, logo as overlay | Image, pipeline |
-| Look frame adds a component | Image model "improves" the design | Check silhouette against the blockout before generating | Image |
-| Duplicate object (second mouse) | Ambiguous grey box | "exactly one ... never a second one"; reinterpret the box in the plate prompt | Image, prompt |
+| Person changes face or clothes | Separate generations, several face images | Merge shots into one generation, one sheet, face image first | Prompt, plan |
+| Two people swapped | Similar pill colours or wardrobe | Separate colours, wardrobe in pill colour | Blockout, reference |
+| Room changes between shots | Several location images | One location master from the grey plate | Reference |
+| Room looks like a catalogue | No traces of use | Name three concrete bits of disorder and who lives there | Reference |
+| Skin looks waxy | Retouch terms, "beautiful" | Ask for pores, fine hair, asymmetry | Reference |
+| Product changes shape or label | Synthetic product reference | Real photos or CAD only; packshot from Blender, logo as overlay | Reference, pipeline |
+| Look frame adds a component | Image model "improves" the design | Check silhouette against the blockout before generating | Reference |
+| Duplicate object (second mouse) | Ambiguous grey box | "exactly one ... never a second one"; reinterpret the box in the plate prompt | Reference, prompt |
 | Text or graphics float in the air | Model visualises "she reads" | "No graphics, bubbles or text float in the air" | Prompt |
 
 ## Display and UI
@@ -34,7 +35,7 @@ Diagnose first, then change one thing in the right layer: staging and angles in 
 | UI too small to read | Display below 40 % of frame width | Closer, longer lens | Blockout |
 | UI distorted | Display not in the UI's aspect | Set display size to 16:9 in the blockout | Blockout |
 | Green spill on hands | Green display | Neutral grey | Prompt |
-| UI continuity error at the cut | Two separate UI files | One composition for both shots | UI |
+| UI continuity error at the cut | Two separate UI files | One composition for both shots | Pipeline |
 | 9:16 unreadable | Cropped from 16:9 | Own camera and own UI composition | Pipeline |
 
 ## Motion and camera
@@ -57,15 +58,6 @@ Diagnose first, then change one thing in the right layer: staging and angles in 
 | Extra or missing shots | Model counts cuts freely | "exactly N shots ... each one cuts where @Video1 cuts" | Prompt |
 | Music despite the ban | Short "no music" | Full negative list as CRITICAL | Prompt |
 | Request rejected | Sounds like an edit of Video 1 | "New live-action shot" | Prompt |
-| Wrong person in the wrong place | References reordered | Check tags against upload order | Upload |
+| Wrong person in the wrong place | References reordered | Check tags against upload order | Pipeline |
 | Acting differs between takes | Model variance | Same prompt twice, keep the better take | Generation |
-| Resolve shows no picture on Linux | Free version cannot read H.264 | Convert to DNxHR | Finishing |
-| Long chat makes poor decisions | Context too large | Master session plus one side session per generation | Working method |
 
-## Contradictions between sources and resolved defaults
-
-- **Figures:** the blockout skill uses rigid pills so no wrong gestures are copied; the same author's later post recommends heads, arms and legs because rigid figures cause stiff motion. Default: pills for calm shots, arms and head once a gesture drives the action.
-- **Number of references:** a vendor guide says 8 to 12; creator examples use one sheet per person and place. Default: as few as possible, 3 to 6 for a SaaS spot, max 12.
-- **Depth of field:** the blockout skill defaults to f/2.8; unsuitable for display shots (use f/8).
-- **Bridge-shot camera:** an earlier plan pushed in toward the display and relied on planar tracking. Default now: locked camera, push added in the edit, because a lost track costs a generation.
-- **Order:** UI is built before the blockout, because it fixes display aspect and start state.

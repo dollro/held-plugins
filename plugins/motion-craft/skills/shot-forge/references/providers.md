@@ -1,6 +1,6 @@
 # Providers: whichever generation MCP is connected
 
-shot-forge never calls a provider's API itself and never stores a key. It uses the video-generation MCP server the user has connected to Claude Code. Dedicated video-generation services and hosted aggregators that front several video models both offer such servers; the skill works with any server that can turn a prompt (and optionally images) into a clip.
+shot-forge never calls a provider's API itself and never stores a key. It uses the video-generation MCP server the user has connected to the agent session (Claude Code or omp). Dedicated video-generation services and hosted aggregators that front several video models both offer such servers; the skill works with any server that can turn a prompt (and optionally images) into a clip.
 
 ## 1. Find it
 
@@ -37,5 +37,29 @@ Read them from the tool schemas and the provider's own model-info or pricing too
 ## 4. Keys and files
 
 - Keys live in the MCP server's own configuration or environment, never in shots.json, takes.md, prompts or the repo. If a tool asks for a key as an argument, stop and ask the user to configure the server instead.
-- Signed or expiring download URLs are not logged. Download the clip to `motion/shots/clips/<shot>-t<take>.<ext>` and log that path.
+- Signed or expiring download URLs are not logged. Download the clip to `clips/<id>-t<take>.<ext>` next to shots.json and log that path.
 - Check the provider's terms for commercial use of generated clips before the film ships; note the answer in takes.md.
+
+## 5. Profile: Seedance 2.5
+
+The model spot-director plans for; reached through fal, Higgsfield, Artlist or BytePlus. Re-check every figure on the platform before the first run.
+
+| Capability | Seedance 2.5 |
+|---|---|
+| Length | 4 to 30 s per generation, whole seconds; output length equals the reference video's length. All reference videos together max 30 s |
+| References | up to 50 per vendor (30 images, 10 videos, 10 audio); use 3 to 6 for a SaaS spot, never more than 12: overlapping images are averaged and faces drift |
+| Reference video | the blockout `reference.mp4` as `@Video1`; it raises cost because its length counts too |
+| Tags | numbered per type (`@Image1`, `@Video1`) or across all uploads (Artlist shows `@img1` after "Render in 1080p"); check every tag against the upload order before each run and after any reordering |
+| Draft tier | 480p drafts; finish an accepted draft at 1080p: on fal via `draft_id` within 14 days, on Artlist via "Render in 1080p" on the draft |
+| Audio | generated with the clip; describe it or forbid it fully in the prompt (`prompting-blockout.md`, Dialogue and sound) |
+| Prompt | English, about 1,500 words at most for a complex 30 s clip; block order in `prompting-blockout.md` |
+
+fal list prices, as of December 2026 (volatile):
+
+| Resolution | without reference video | with equally long reference video (calculated) |
+|---|---|---|
+| 480p | 0.22 USD/s | ~0.26 USD/s |
+| 720p | 0.47 USD/s | ~0.57 USD/s |
+| 1080p | 1.16 USD/s | ~1.39 USD/s |
+
+The reference-video column assumes its length counts too; verify on the first 4 s draft. Worked examples: a spot with 16 generated seconds, three draft rounds plus one final, about 35 USD, with a second final about 57 USD; a 47 s ad in three generations on Artlist about 32 USD; a 30 s 1080p take on Higgsfield about 24 USD (80 credits per 5 s, Plus plan). Vendor prices contradict each other; log the actual cost of every take in takes.md.

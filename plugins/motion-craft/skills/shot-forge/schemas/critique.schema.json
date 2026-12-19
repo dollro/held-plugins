@@ -2,13 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "motion-craft/shot-forge/critique.schema.json",
   "title": "Take critique",
-  "description": "Verdict for one generated take, judged against its shot spec in shots.json, the character sheet and the shots before and after it. One file per take: motion/shots/critiques/<shot>-t<take>.json. Adapted from an Apache-2.0 critique schema (changes: video takes instead of stills, per-criterion scores, change_approach verdict, take counting); attribution in the plugin README.",
+  "description": "Verdict for one generated take, judged against its entry in shots.json (and its blockout reference video in shotlist mode), the character sheet and the shots before and after it. One file per take: critiques/<shot>-t<take>.json next to shots.json. Adapted from an Apache-2.0 critique schema (changes: video takes instead of stills, per-criterion scores, change_approach verdict, take counting); attribution in the plugin README.",
   "type": "object",
   "required": ["shot", "take", "provider", "model", "file", "verdict", "scores", "issues"],
   "additionalProperties": false,
   "properties": {
-    "shot": {"type": "string", "pattern": "^S\\d{2}$"},
+    "shot": {"type": "string", "pattern": "^(S\\d{2}|[a-z][a-z0-9-]*)$", "description": "The entry id in shots.json: S01 (storyboard mode) or the generation name (shotlist mode)."},
     "take": {"type": "integer", "minimum": 1},
+    "tier": {"type": "string", "enum": ["draft", "final"], "default": "final", "description": "draft: judged at the draft resolution for camera, positions, acting and display, not sharpness; accept means approved for the final run."},
+    "qa_sheet": {"type": "string", "minLength": 1, "description": "Shotlist mode: the take-vs-blockout sheet from scripts/qa_sheet.py, e.g. ../qa/office-t1.jpg."},
     "beat": {"type": "string", "pattern": "^B\\d{2}$"},
     "provider": {"type": "string", "minLength": 1, "description": "The connected generation MCP, as named in takes.md."},
     "model": {"type": "string", "minLength": 1},
@@ -20,7 +22,7 @@
     "verdict": {
       "type": "string",
       "enum": ["accept", "revise_prompt", "change_approach"],
-      "description": "accept: use it (trim in the edit). revise_prompt: a named prompt change can fix it and takes are left. change_approach: the shot spec is the problem, or max_takes is reached."
+      "description": "accept: use it (trim in the edit); on a draft, run it at the final resolution. revise_prompt: a named prompt change can fix it and takes are left. change_approach: the shot spec is the problem, or max_takes is reached."
     },
     "approach": {
       "type": "string",
@@ -33,12 +35,12 @@
       "required": ["spec_match", "character", "continuity", "motion", "anatomy", "clean_frame", "light"],
       "additionalProperties": false,
       "properties": {
-        "spec_match": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Subject, action, camera and duration as in the shot spec."},
+        "spec_match": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Subject, action, camera and duration as in the shot spec; with a blockout also shot count, cut points, camera path and positions as in reference.mp4."},
         "character": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Matches the character sheet: face, check mark, hair, wardrobe."},
         "continuity": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Props, wardrobe state, screen side and eyeline match the continuity sheet."},
         "motion": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Weight, speed, no floating, no morphing."},
         "anatomy": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Hands, eyes, teeth, limbs."},
-        "clean_frame": {"type": "integer", "minimum": 1, "maximum": 5, "description": "No visible screen content, readable text, letters or logos anywhere in the clip."},
+        "clean_frame": {"type": "integer", "minimum": 1, "maximum": 5, "description": "No visible screen content, readable text, letters or logos anywhere in the clip, and no blockout geometry (capsules, stripes, grey boxes). A blank display stays uniform neutral grey with all four corners visible."},
         "light": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Source, direction and time of day as in the scene light line."}
       }
     },
@@ -47,11 +49,12 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["criterion", "severity", "note", "fix"],
+        "required": ["criterion", "severity", "layer", "note", "fix"],
         "additionalProperties": false,
         "properties": {
           "criterion": {"type": "string", "enum": ["spec_match", "character", "continuity", "motion", "anatomy", "clean_frame", "light"]},
           "severity": {"type": "string", "enum": ["minor", "major", "blocking"], "description": "minor: trim or fix in the edit. major: a prompt change or a new take fixes it. blocking: no prompt fixes it."},
+          "layer": {"type": "string", "enum": ["plan", "blockout", "reference", "prompt", "generation", "edit", "pipeline"], "description": "Where the fix goes. plan: shot spec, storyboard frame or shotlist grouping. blockout: camera, staging, display size. reference: a reference still. prompt: the prompt text. generation: model variance only; re-run the identical prompt once. edit: trim or fix in the edit. pipeline: upload order and tags, UI composition, conversion. See references/failure-modes.md."},
           "at_s": {"type": "number", "minimum": 0, "description": "Second in the clip where it shows."},
           "note": {"type": "string", "minLength": 1, "description": "What is visible, not a mood ('left hand has six fingers at 2.1 s')."},
           "fix": {"type": "string", "minLength": 1, "description": "The exact prompt change, the trim, or the new approach."}
