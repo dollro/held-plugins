@@ -16,7 +16,7 @@ Look frame, location, people, props. Every image is approved before it enters a 
 
 ## Look development
 
-1. Study 5 to 10 film stills (e.g. ShotDeck); never upload them. Write `look.yaml` (template `../examples/look.yaml`).
+1. Study 5 to 10 film stills (e.g. ShotDeck); never upload them. Write `look.yaml` (template: spot-director's `examples/look.yaml`).
 2. Give a Blender still, real product photos and the look description to the image model; make 4 to 8 variants; approve one look frame.
 3. Derive location, people and material close-ups from the approved frame so all shots share one origin.
 4. Check every frame against the original product photo. Synthetic images are never product references.

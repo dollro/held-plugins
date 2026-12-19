@@ -61,11 +61,11 @@ Write the look as camera, stock, light and palette, then keep it identical in al
 | Warm retro commercial | Shot on ARRI Alexa, physical cine lenses, f/1.2 wide open on mediums and close-ups, 180-degree shutter, fine grain; 1970s palette: dense matte, lifted blacks, creamy highlights, slate blue and teal shadows, rust, ochre and tan mid-tones; low autumn sun through haze with dust in the light |
 | Prestige crime drama | 35 mm film on Arricam LT, spherical Cooke primes, Kodak Vision2 50D (or 500T pushed one stop for heavier grain), 1.78:1, midday desert sun only, faces lit by sand bounce; gold and tan lead, pale blue second, deep red accent |
 
-For commercials the default of `shotlist-director-thomas` (contre-jour, haze) is fine; for UI spots it is not (see `video-prompts.md`).
+For commercials the default of `shotlist-director-thomas` (contre-jour, haze) is fine; for UI spots it is not (see shot-forge's `references/prompting-blockout.md`).
 
 ## Directing in the prompt: section prompts
 
-Structure as in `video-prompts.md` (reference line, colour key, rules, style, characters, scene, shots, sound). Points that mattered in the reference ads:
+Structure as in shot-forge's `references/prompting-blockout.md` (reference line, colour key, rules, style, characters, scene, shots, sound). Points that mattered in the reference ads:
 
 - **CRITICAL blocks** for what keeps failing: "There are exactly 8 shots", "IDENTITY", "NO MUSIC", "Body in flight" (loose, asymmetric limbs like a swimmer, never a plank).
 - **Every shot header** names size, angle, lens, move and aperture; the body gives action in order plus "Sound:".

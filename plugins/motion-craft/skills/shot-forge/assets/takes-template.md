@@ -1,19 +1,20 @@
 # Take log: <project> · <cut>
 
-<!-- motion/shots/takes.md. Append one row per generation, the moment it returns, accepted or not.
+<!-- takes.md next to shots.json (motion/shots/ or <spot>/gen/). Append one row per generation, the moment it returns, accepted or not.
      Never edit an earlier row; a re-judged take gets a new row with the same take number and a note.
      No API keys, tokens or signed URLs in this file. -->
 
 Provider: <connected MCP> · model: <model id> · pricing checked: <YYYY-MM-DD>, <source>
-Budget (intake.md): <amount currency> · estimate approved by <user> on <YYYY-MM-DD>
+Budget (intake.md or brief.md): <amount currency> · estimate approved by <user> on <YYYY-MM-DD>
+Approval: <budget | per_run> · tiers: <draft 480p → final 1080p | final only>
 
 ## Budget estimate
 
-Seconds per take = duration_s + 1 (trim margin). Price per <second | clip | credit> = <price>.
+Seconds per take = duration_s + 1 (storyboard mode, trim margin) or the blockout length (shotlist mode). Price per <second | clip | credit> = <price> (draft) / <price> (final). Each accepted draft adds one final run.
 
-| Shot | Beat | Generated s | Max takes | 1 take | Typical (2) | Cap (max takes) |
+| Entry | Beat or shots | Generated s | Max takes | 1 take + final | Typical (2) + final | Cap (max takes) + final |
 |---|---|---|---|---|---|---|
-| <S01> | <B02> | <6> | <3> | <cost> | <cost> | <cost> |
+| <S01 or office> | <B02 or S01 S02 S06> | <6> | <3> | <cost> | <cost> | <cost> |
 | Reference stills | – | – | – | <cost> | <cost> | <cost> |
 | **Total** | | | | <low> | <typical> | <cap> |
 
@@ -21,11 +22,11 @@ Cap vs budget: <cap> of <budget> (<percent>). Stop and ask before a take that wo
 
 ## Takes
 
-Verdict: planned · accept · revise_prompt · change_approach (approach). Prompt: the text if short, else `sha256:<first 12>` of prompts/<shot>-t<take>.txt.
+Verdict: planned · accept · revise_prompt · change_approach (approach). Tier: draft · final. Prompt: the text if short, else `sha256:<first 12>` of prompts/<id>-t<take>.txt.
 
-| Shot | Take | Provider | Model | Prompt | Params | Seed | Cost | Verdict | File |
-|---|---|---|---|---|---|---|---|---|---|
-| <S01> | <1> | <provider> | <model> | <sha256:...> | <16:9, 6 s, 1080p, ref: refs/x.png> | <seed or –> | <0.00 EUR> | <verdict> | <clips/S01-t1.mp4> |
+| Entry | Take | Tier | Provider | Model | Prompt | Params | Seed | Cost | Verdict | File |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <S01> | <1> | <draft> | <provider> | <model> | <sha256:...> | <16:9, 6 s, 480p, ref: refs/x.png> | <seed or –> | <0.00 EUR> | <verdict> | <clips/S01-t1.mp4> |
 
 ## Spend
 

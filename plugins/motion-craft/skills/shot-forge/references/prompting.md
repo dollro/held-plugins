@@ -1,5 +1,7 @@
 # Prompting a shot
 
+Storyboard mode. A generation that follows a blockout reference video (shotlist mode) uses `prompting-blockout.md` instead.
+
 One shot in shots.json → one prompt. The prompt is built from the shot's fields, in a fixed order, so two prompts of the same scene differ only where the shots differ.
 
 ## Order

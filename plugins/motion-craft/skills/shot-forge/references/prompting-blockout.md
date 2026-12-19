@@ -1,4 +1,8 @@
-# Video prompts for Seedance 2.5
+# Prompts that follow a blockout (Seedance 2.5)
+
+Shotlist mode: one prompt per generation, sent with the blockout `reference.mp4` as `@Video1`. Storyboard-mode shots without a blockout follow `prompting.md`.
+
+The no-UI rule differs from `prompting.md` on purpose: a bridge shot needs its display in the picture, so the display sentence below describes the blank display positively and then excludes text, icons and logos, and the rules block excludes the blockout geometry. These exclusion lines worked in the reference spots; everywhere else, describe only what is there. `validate_shots.py` does not word-check these prompts; the critic's clean_frame score does.
 
 ## Contents
 - Limits
@@ -13,14 +17,11 @@
 - Draft procedure
 - Template: multishot with blockout (non-SaaS)
 
-Finished SaaS prompts: `../examples/prompts/office_s01_s02_s06.txt`, `../examples/prompts/meeting_s04.txt`. Prompts are always English.
+Finished SaaS prompts: spot-director's `examples/gen/prompts/office.txt` and `examples/gen/prompts/meeting.txt`, with their entries in `examples/gen/shots.json`. Prompts are always English.
 
 ## Limits
 
-- 4 to 30 s per generation; all reference videos together max 30 s.
-- Up to 50 references (30 images, 10 videos, 10 audio) per vendor. Use 3 to 6 for a SaaS spot, never more than 12: overlapping images are averaged and faces drift.
-- Output length exactly equals blockout length.
-- A reference video raises cost because its length counts too.
+Length, reference counts, tags, draft tier and prices: `providers.md`, Seedance profile. Output length exactly equals blockout length.
 
 ## Block order
 
@@ -116,7 +117,7 @@ Never a green display: it spills onto hands and desk.
 ## Draft procedure
 
 1. 480p draft. Judge camera, position, acting and display only, not sharpness.
-2. One change per draft; note the reason in `shotlist.yaml`.
+2. One change per draft; name it in the critique's `fix` with its `layer`.
 3. If acting varies, run the same prompt a second time and take the better take.
 4. Finish the approved draft at 1080p. On fal this works via `draft_id` within 14 days; on Artlist via "Render in 1080p" on the draft.
 

@@ -7,28 +7,28 @@
   .mcp.json        # blender server (optional if registered at user scope)
   CLAUDE.md        # project decisions; points to this skill
   brief.md         # concept, audience, platform, claim
-  shotlist.yaml    # single source of truth: durations, status, takes, costs, approvals
+  shotlist.yaml    # single source of truth: durations, status, approvals
   look.yaml        # look in words, copied into every video prompt
   learnings.md     # what worked and what failed, per run
   refs/            # approved images: characters/, props/, locations/, look/
   shots/           # blockout TOML files
   output/<gen>/    # blockout output: reference.mp4, plates, sheets, prompt.txt, references.txt
   ui/              # HyperFrames project and renders
-  prompts/         # video and image prompts, versioned (<gen>_v<n>.txt)
-  gen/             # takes as delivered + JSON sidecar each (prompt rev, refs, model, seed, cost)
+  gen/             # shot-forge, shotlist mode: shots.json, takes.md (log, budget, spend),
+                   #   prompts/ (<gen>.txt, <gen>-t<n>.txt per take), clips/ (<gen>-t<n>.mp4), critiques/
   conform/         # DNxHR transcodes, composited displays
   audio/           # WAV stems: dialog/, music/, sfx/
   qa/              # comparison sheets, ffprobe output
   delivery/        # exports per format
 ```
 
-Templates: `../examples/shotlist.yaml`, `../examples/look.yaml`.
+Templates: `../examples/shotlist.yaml`, `../examples/look.yaml`, `../examples/gen/shots.json`.
 
 ## Conventions
 
 - 24 fps, 1920 x 1080 everywhere so no step converts. 9:16 is its own version: own Blender camera, own UI composition, never a crop of 16:9.
 - Generation = one Seedance run: whole seconds, 4 to 30 s. Put shots with the same person and place into one generation. Need a shorter shot? Generate longer and trim.
-- IDs: shots `S01`, generations by place name (`office`, `meeting`), takes `<gen>_take03.mp4`.
+- IDs: shots `S01`, generations by place name (`office`, `meeting`), takes `gen/clips/<gen>-t3.mp4`.
 - A reference file name equals its prompt tag, spelled exactly as saved on the platform (typos included).
 - Status per generation: `concept -> blockout -> refs -> prompt -> draft -> final -> comp -> done`.
 
@@ -40,7 +40,7 @@ Templates: `../examples/shotlist.yaml`, `../examples/look.yaml`.
 | Blender -> image model | `plate_s<shot>_<t>s.png`, grey set without figures |
 | Blender -> compositing | display corners per frame, JSON (`scripts/corners.py`) |
 | HyperFrames -> insert / Resolve | MP4 for insert and full-frame shots; MOV ProRes 4444 with alpha (html/body background unfilled) or PNG sequence for overlays |
-| Seedance -> Resolve | archive MP4 as delivered, DNxHR HQ for Resolve, JSON sidecar |
+| Seedance -> Resolve | archive MP4 as delivered (`gen/clips/`), DNxHR HQ for Resolve; prompt, references, model, seed and cost in `gen/takes.md` |
 | Audio -> Resolve | WAV 48 kHz 24 bit, split into dialogue, music, effects |
 
 ## Example SaaS spot (30 s, seven shots)

@@ -1,10 +1,11 @@
-# Single source of truth for duration, status and cost. Agents read and write only here.
+# Single source of truth for durations, status and approvals. Takes, critiques and spend live in
+# gen/ (shot-forge: shots.json, takes.md, critiques/), never here.
 project: belegfluss-spot
 format: {aspect: "16:9", fps: 24, size: [1920, 1080], duration_s: 30}
 feature: "Reconcile open invoices with one click"   # one feature per spot
 generations:            # one entry = one Seedance run (whole seconds, 4 to 30 s)
-  office:  {shots: [S01, S02, S06], duration_s: 12, blockout: shots/office.toml,  prompt: prompts/office_s01_s02_s06.txt, status: blockout}
-  meeting: {shots: [S04],           duration_s: 4,  blockout: shots/meeting.toml, prompt: prompts/meeting_s04.txt,       status: blockout}
+  office:  {shots: [S01, S02, S06], duration_s: 12, blockout: shots/office.toml,  prompt: gen/prompts/office.txt,  status: blockout}
+  meeting: {shots: [S04],           duration_s: 4,  blockout: shots/meeting.toml, prompt: gen/prompts/meeting.txt, status: blockout}
 # status: concept|blockout|refs|prompt|draft|final|comp|done
 shots:
   - {id: S01, frames: 96,  type: real,    source: office,  from_s: 0, content: "Mara, everyday problem"}
@@ -14,6 +15,4 @@ shots:
   - {id: S05, frames: 120, type: ui,      source: metric.mp4, content: "Result as kinetic type"}
   - {id: S06, frames: 72,  type: real,    source: office,  from_s: 8, content: "Mara, relieved, 3 of 4 s used"}
   - {id: S07, frames: 72,  type: endcard, source: endcard.mp4, content: "Logo, claim, URL"}
-takes:   # one line per run
-  - {generation: office, n: 1, resolution: 480p, status: open, cost_usd: null, changed: "first draft", finding: null}
 approvals: []   # {what, by, date}

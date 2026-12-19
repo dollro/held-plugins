@@ -13,19 +13,11 @@ Each generation in `shotlist.yaml` moves through `concept -> blockout -> refs ->
 
 ## Approval requests
 
-Before any paid run, ask in this form and wait for a yes:
-
-```text
-Run: <generation> draft <n>
-Model: Seedance 2.5 via <provider>, <resolution>, <seconds> s, audio <on/off>
-References: <tags in upload order>
-Prompt: prompts/<gen>_v<n>.txt (change since last draft: <one change>)
-Estimated cost: <USD>
-```
+shot-forge runs this spot with `"approval": "per_run"`: before every paid run it states model, resolution, seconds, references, the one change and the estimated cost, and waits for a yes (form in shot-forge, step 3). A budget approval alone never starts a run.
 
 ## Acceptance per take
 
-Run `python3 scripts/qa_sheet.py output/<gen>/reference.mp4 gen/<take>.mp4 qa/<take>.jpg`. Exit code 1 = technical mismatch; fix before anything else. Then inspect the sheet.
+shot-forge's critic runs `python3 <plugin>/scripts/qa_sheet.py output/<gen>/reference.mp4 gen/clips/<gen>-t<n>.mp4 qa/<gen>-t<n>.jpg` (exit code 1 = technical mismatch; fix before anything else), inspects the sheet and writes `gen/critiques/<gen>-t<n>.json`. The agent checks below are scored there (spec_match, clean_frame, character, continuity); the human and product-owner checks are this skill's gates.
 
 | Check | Criterion | Who |
 |---|---|---|
@@ -44,10 +36,10 @@ Run `python3 scripts/qa_sheet.py output/<gen>/reference.mp4 gen/<take>.mp4 qa/<t
 
 ## Diagnosis record
 
-Write one line per failed draft into `shotlist.yaml` takes (`finding`, `changed`) and a sentence into `learnings.md`:
+Each failed draft has its critique (issue with `layer` and `fix`) and a row in `gen/takes.md`. Add one sentence per finding to `learnings.md`:
 
 ```text
-<take>: <symptom> -> cause <cause> -> layer <blockout|image|prompt> -> change <one change>
+<gen>-t<n>: <symptom> -> cause <cause> -> layer <plan|blockout|reference|prompt|generation|pipeline> -> change <one change>
 ```
 
 Only acting variance justifies re-running an identical prompt.
