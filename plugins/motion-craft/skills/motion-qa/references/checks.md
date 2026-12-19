@@ -11,6 +11,7 @@ Read with `SKILL.md` §2. Each check says what to pull, what passes, and the usu
 - Continuity across generated shots
 - End card
 - Delivery specs per cut
+- Spots: delivery per format, AI label, screen composite, claims and people
 - Fresh-read prompt
 - render_checks.py findings
 
@@ -77,7 +78,7 @@ ffmpeg -i film.mp4 -af silencedetect=n=-40dB:d=0.4 -f null -  # where the silenc
 
 ## Continuity across generated shots
 
-Required when the film has generated shots of a recurring person, place or prop (`shots/shots.json`, `shots/characters/`). Not needed for a film made only of motion graphics and UI; say so.
+Required when the film has generated shots of a recurring person, place or prop (`shots/shots.json`, `shots/characters/`; for a spot `gen/shots.json` and the approved `refs/` sheets). Not needed for a film made only of motion graphics and UI; say so.
 
 1. From the character and continuity sheets and each shot's `continuity` list, name every recurring item: face, hair, clothes, props, and the state of doors, screens, weather and light.
 2. Pull one frame per shot where the item is visible; put them side by side (`ffmpeg -ss <t> -i film.mp4 -frames:v 1 qa/cont-<item>-<shot>.png`, then tile).
@@ -104,6 +105,58 @@ Generated shots carry no UI, screens, text or logos; if one shows, that is a P0 
 
 A different aspect ratio is a rebuild of each frame in the new format, not a crop or letterbox. A shorter cut drops beats (from `narrative.md` cuts), never the hook or the close.
 
+## Spots
+
+spot-director hands over after phase 9: one file per format in `delivery/`, built from `shotlist.yaml`. The checks above apply with shots for frames; these come on top. Every failure here is a P0.
+
+### Delivery per format
+
+| Version | Size | fps | Codec | Audio | Notes |
+|-|-|-|-|-|-|
+| 16:9 web and social | 1920×1080 | as `shotlist.yaml` (24) | H.264 High, yuv420p, +faststart (CRF 16 from the master) | AAC 48 kHz, −14 LUFS ±1, true peak ≤ −1 dBTP (`--loudness social`) | title-safe 90 % |
+| 9:16 social | 1080×1920 | as its shotlist | as 16:9 | as 16:9 | own version (own blockout camera, own UI composition), never a crop; top 14 % and bottom 20 % clear of platform UI; burned-in captions; tells the story muted |
+| 1:1 or 4:5 feed (when the brief names it) | 1080×1080 / 1080×1350 | as its shotlist | as 16:9 | as 16:9 | own version, as 9:16 |
+| TV (when the brief names it) | the broadcaster's sheet (often 1920×1080, 25 fps) | the broadcaster's | the broadcaster's (often XDCAM or ProRes, 4:2:2) | −23 LUFS ±0.5, short-term ≤ −18 LUFS, true peak ≤ −1 dBTP (EBU R 128 s1, `--loudness tv`) | the sheet wins over this row; a 25 fps conform is checked without `--shotlist` |
+| Master | DNxHR HQ or ProRes from Resolve | 24 | — | stems beside it | archive; not a delivery file |
+
+`-14 LUFS` for social is a convention, not a documented platform limit; a brief that names another target wins.
+
+### AI label
+
+Realistic invented people and places in advertising: a visible "AI" label (the brief's wording) from the first frame, repeated in the film. Cautious reading of Art. 50 EU AI Act, not legal advice; the owner decides with counsel.
+
+```bash
+ffmpeg -v error -i spot_16x9.mp4 -vf "select='eq(n\,0)+not(mod(n\,120))',scale=480:-2,tile=4x2" -frames:v 1 qa/label.png
+```
+
+- Present on frame 0 and on the sampled frames after it (every 5 s at 24 fps).
+- Readable at 360 px width (text size rule above), inside title-safe; in 9:16 clear of the platform UI zones.
+- Not covered by a grade, a crop or the end card.
+
+### Screen composite (UI spots)
+
+The real UI is inserted onto a blank display (spot-director `references/screen-replacement.md`). At normal speed it must read as filmed.
+
+```bash
+ffmpeg -v error -ss <shot start> -t <shot length> -i spot_16x9.mp4 -vf fps=6,scale=640:-2,tile=6x2 qa/comp-<shot>.png
+```
+
+| Look for | Usual fix (spot-director) |
+|-|-|
+| UI swims or slides against the bezel across the strip | re-track: grid test first, or planar track in Resolve |
+| Bright edge or halo around the display | tighten the corners to the inner bezel edge |
+| UI too clean for the shot (no glare, other black level, no grain) | grade the insert to the plate; grain over live action only |
+| Display state in the bridge shot differs from the first frame of the following UI shot | re-render the UI from the shared start state |
+| UI text unreadable at 360 px | push in digitally in the edit, or hold longer |
+
+### Claims and people
+
+- Every feature on screen exists and matches what the product owner approved in `ui/renders/` (phase 2). Compare the delivered UI frames with those renders.
+- Shortened flows and loading times are marked as shortened (a caption or the end card's small print).
+- No generated person is presented as a customer, given a quote or a testimonial.
+- No real customer data on any screen; demo data only.
+- Music, voices and faces: licence or written consent on file for each.
+
 ## Fresh-read prompt
 
 For the fresh subagent, after it has watched the render once:
@@ -116,6 +169,8 @@ For the fresh subagent, after it has watched the render once:
 |---|---|---|
 | pixel format not yuv420p | will not play in browsers, slides or phones | re-encode `-pix_fmt yuv420p` |
 | size differs from storyboard `format` | wrong render preset | render at the storyboard format |
+| fps differs from shotlist (`--shotlist`) | conform at another rate; shots are timed in frames | export at the shotlist's fps; a broadcast conform is checked without `--shotlist` |
+| short-term loudness over −18 LUFS (`--loudness tv`) | loud passage in a broadcast spot | compress or lower that passage, then loudnorm the whole mix |
 | no faststart | file must load fully before playing | re-mux `-movflags +faststart` |
 | duration off by more than 10 % | film drifted from the plan | retime or update the storyboard |
 | frame 0 black / black stretch | blank opening, or a dip that is too long | open on a finished frame; shorten the dip |

@@ -1,6 +1,6 @@
 ---
 name: spot-director
-description: "Drives the agent-led production of photoreal AI commercials: brand and story spots, physical-product ads, and SaaS spots that mix real software UI with AI scenes, using a Blender blockout, Nano Banana or Seedream, Seedance 2.5 (fal, Higgsfield, Artlist), HyperFrames and DaVinci Resolve on Debian. Contains the full manual, a gated workflow, prompt templates, shot files, screen-replacement and QA scripts, and known failure modes. Use for any AI commercial, advertising spot, brand film, product video, SaaS spot, demo video, Seedance prompt, video blockout, screen replacement, look frame, character sheet, or when a generated shot drifts, looks fake or the display does not hold. Not for motion-graphics launch films built from a narrative.md (motion-director), not for generated B-roll inside such a film (shot-forge), not for checking a launch-film render or exporting clips per beat (motion-qa), not for the story itself (story-craft:narrative)."
+description: "Drives the agent-led production of photoreal AI commercials: brand and story spots, physical-product ads, and SaaS spots that mix real software UI with AI scenes, using a Blender blockout, Nano Banana or Seedream, Seedance 2.5 (fal, Higgsfield, Artlist), HyperFrames and DaVinci Resolve on Debian. Contains the full manual, a gated workflow, shot files and screen-replacement scripts; generation runs through shot-forge, the final check through motion-qa. Use for any AI commercial, advertising spot, brand film, product video, SaaS spot, demo video, Seedance prompt, video blockout, screen replacement, look frame, character sheet, or when a generated shot drifts, looks fake or the display does not hold. Not for motion-graphics launch films built from a narrative.md (motion-director), not for generated B-roll inside such a film (shot-forge), not for checking delivery files or exporting clips per beat (motion-qa), not for the story itself (story-craft:narrative)."
 ---
 
 # spot-director
@@ -49,7 +49,7 @@ This skill is the manual. SKILL.md is the control layer; the chapters are in `re
 | 6 | QA | shot-forge `references/failure-modes.md`, `references/agent-playbook.md` | shot-forge's critic: `qa_sheet.py` against the blockout, critique with layer, one change per draft; then the human checks in the acceptance table | `gen/critiques/`, `qa/` | Draft approved |
 | 7 | Final | shot-forge `references/providers.md` (Seedance profile) | 1080p for accepted drafts only (fal: finalise via `draft_id` within 14 days), judged as its own take | `gen/` | Final take approved |
 | 8 | Screen replacement (UI spots only) | `references/screen-replacement.md` | Test grid first, then real UI; fallback manual planar track in Resolve | `conform/` | Composite invisible at normal speed, text readable on a phone |
-| 9 | Finishing | `references/finishing-costs-legal.md` | DNxHR conform, grade, grain, sound, loudness, AI label, export per format | `delivery/` | Final approval on target device |
+| 9 | Finishing and check | `references/finishing-costs-legal.md`, motion-qa | DNxHR conform, grade, grain, sound, loudness, AI label, export per format; then **motion-qa** checks every delivery file with a fresh reviewer (render checks per format, AI label, screen composite, claims) and, when a deck plays the spot, exports `delivery/clips.json` | `delivery/`, `qa/review-<date>.md` | No open P0 from motion-qa; final approval on target device |
 
 Setup on Debian: `references/setup-debian.md`.
 
@@ -65,7 +65,7 @@ Copy this checklist into the project's `shotlist.yaml` notes or your reply and t
 - [ ] 6 QA: qa_sheet.py OK, critique with layer written, one change per draft
 - [ ] 7 1080p final approved
 - [ ] 8 screen insert: grid test without drift, UI readable on a phone
-- [ ] 9 finishing: loudness measured, AI label present, exported per format
+- [ ] 9 finishing: exported per format; motion-qa review without open P0 (loudness per platform, AI label, composite, claims)
 ```
 
 **Terms.** *Generation* = one Seedance run (one `reference.mp4`, whole seconds). *Shot* = one cut inside it. *Take* = one result file of a generation. *Bridge shot* = live-action shot with a blank screen that later receives the real UI.
@@ -84,6 +84,7 @@ Copy this checklist into the project's `shotlist.yaml` notes or your reply and t
 
 - Skill `thomas-blender-blockout` by Thomas Lundström (MIT) for blockouts; optional `image-prompt-helper` and `shotlist-director-thomas` from the same package. Not part of this skill. If missing, build scenes with Blender Python following `references/blockout.md`.
 - **shot-forge** (this plugin) runs phases 4-7: reference stills, shot specs, budget and run approval, drafts and finals, critiques, take log. Its files live in `gen/` (`references/project-structure.md`).
+- **motion-qa** (this plugin) runs the check in phase 9: `render_checks.py --shotlist` per delivery file, the spot checks, and `export_beats.py --shotlist` for a deck.
 - The **hyperframes plugin** for UI renders and the endcard (install it as its own plugin, as for motion-director; never copy its files in), FFmpeg, Python venv with `opencv-python numpy` for the scripts.
 
 ## Files

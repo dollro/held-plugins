@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Tests for export_beats.py (with make_test_film.py as the fixture builder).
+"""Tests for export_beats.py (with make_test_film.py as the fixture builder) and the spot mode
+of render_checks.py.
 
-Usage:  python test_export_beats.py   (needs ffmpeg + ffprobe on PATH; skipped without them)
+Usage:  python test_export_beats.py   (needs ffmpeg + ffprobe on PATH, PyYAML for the spot
+        tests; skipped without them)
 """
+import contextlib
+import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,8 +20,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import export_beats  # noqa: E402
 import make_test_film  # noqa: E402
+import render_checks  # noqa: E402
 
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+try:
+    import yaml  # noqa: F401
+    HAVE_YAML = True
+except ImportError:
+    HAVE_YAML = False
+
+# spot-director shotlist: 96 frames at 24 fps = 4 s; S03 shows no narrative beat
+SHOTLIST = """project: test-spot
+format: {aspect: "16:9", fps: 24, size: [320, 180], duration_s: 4}
+audio: vo+music
+shots:
+  - {id: S01, frames: 24, type: real,    beat: B02}
+  - {id: S02, frames: 24, type: bridge,  beat: B02}
+  - {id: S03, frames: 24, type: ui}
+  - {id: S04, frames: 24, type: endcard, beat: B05}
+"""
 
 STORYBOARD = """---
 format: 1280x720
@@ -208,6 +230,107 @@ class ExportBeats(unittest.TestCase):
 
     def test_missing_film_is_an_error(self):
         self.assertEqual(self.export(), 1)
+
+
+@unittest.skipUnless(HAVE_YAML, "PyYAML not installed")
+class ShotlistParsing(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="motion-qa-sl-")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def read(self, text):
+        path = os.path.join(self.tmp, "shotlist.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return export_beats.read_shotlist(path)
+
+    def test_shots_timed_by_frames(self):
+        meta, shots = self.read(SHOTLIST)
+        self.assertEqual((meta["format"], meta["fps"], meta["audio"]), ("320x180", 24.0, "vo+music"))
+        self.assertEqual([s["start"] for s in shots], [0.0, 1.0, 2.0, 3.0])
+        self.assertEqual([s["beat"] for s in shots], ["B02", "B02", None, "B05"])
+
+    def test_consecutive_shots_of_a_beat_form_one_window(self):
+        _, shots = self.read(SHOTLIST)
+        windows = export_beats.beat_windows(shots)
+        self.assertEqual([(w["beat"], w["shots"], w["start"], w["duration"]) for w in windows],
+                         [("B02", ["S01", "S02"], 0.0, 2.0), ("B05", ["S04"], 3.0, 1.0)])
+
+    def test_beat_split_by_another_shot_is_an_error(self):
+        _, shots = self.read(SHOTLIST.replace("type: ui}", "type: ui, beat: B03}").replace("beat: B05", "beat: B02"))
+        with self.assertRaises(export_beats.StoryboardError):
+            export_beats.beat_windows(shots)
+
+    def test_no_beats_is_an_error(self):
+        _, shots = self.read(re.sub(r",\s*beat: B\d\d", "", SHOTLIST))
+        with self.assertRaises(export_beats.StoryboardError):
+            export_beats.beat_windows(shots)
+
+    def test_bad_shot_and_beat_ids_are_errors(self):
+        for bad in (SHOTLIST.replace("id: S03", "id: shot3"), SHOTLIST.replace("beat: B05", "beat: 5"),
+                    SHOTLIST.replace("frames: 24, type: ui", "frames: 0, type: ui")):
+            with self.assertRaises(export_beats.StoryboardError):
+                self.read(bad)
+
+
+@unittest.skipUnless(HAVE_FFMPEG and HAVE_YAML, "ffmpeg/ffprobe or PyYAML missing")
+class SpotDelivery(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="motion-qa-spot-")
+        os.makedirs(os.path.join(self.root, "delivery"))
+        with open(os.path.join(self.root, "shotlist.yaml"), "w", encoding="utf-8") as f:
+            f.write(SHOTLIST)
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def film(self, fps=24, gain_db=0):
+        out = os.path.join(self.root, "delivery", "spot-4.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x180:r={fps}:d=4",
+                        "-f", "lavfi", "-i", "sine=f=440:d=4", "-af", f"volume={gain_db}dB",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
+                        "-shortest", out], check=True)
+        return out
+
+    def checks(self, film, loudness):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = render_checks.main([film, "--shotlist", os.path.join(self.root, "shotlist.yaml"),
+                                       "--loudness", loudness])
+        return code, out.getvalue()
+
+    def test_export_writes_delivery_clips_per_beat(self):
+        self.film()
+        self.assertEqual(export_beats.main([self.root, "--cut", "spot-4", "--shotlist", "shotlist.yaml"]), 0)
+        with open(os.path.join(self.root, "delivery", "clips.json"), encoding="utf-8") as f:
+            clips = json.load(f)
+        self.assertEqual([c["beat"] for c in clips], ["B02", "B05"])
+        for c, want in zip(clips, (2.0, 1.0)):
+            self.assertEqual(set(c), FIELDS)
+            self.assertEqual((c["cut"], c["audio"]), ("spot-4", "vo+music"))
+            self.assertTrue(c["file"].startswith("delivery/beats/"), c["file"])
+            self.assertAlmostEqual(ffprobe_duration(os.path.join(self.root, c["file"])), want, delta=0.1)
+
+    def test_unknown_beat_in_shotlist_mode_is_an_error(self):
+        self.film()
+        self.assertEqual(export_beats.main([self.root, "--cut", "spot-4", "--shotlist", "shotlist.yaml",
+                                            "--beats", "B03"]), 1)
+
+    def test_fps_differs_from_shotlist_is_an_error(self):
+        code, out = self.checks(self.film(fps=25), "social")
+        self.assertEqual(code, 1)
+        self.assertIn("conform at the planned rate", out)
+
+    def test_tv_short_term_over_limit_is_an_error(self):
+        film = self.film(gain_db=6)  # about -16 LUFS, true peak about -6 dBTP: over tv's -23 and -18 short-term
+        code, out = self.checks(film, "tv")
+        self.assertEqual(code, 1)
+        self.assertIn("broadcast limit -18 LUFS", out)
+        code, out = self.checks(film, "social")  # web/social: loudness off target is a review, not an error
+        self.assertEqual(code, 2)
+        self.assertNotIn("broadcast limit", out)
 
 
 if __name__ == "__main__":
