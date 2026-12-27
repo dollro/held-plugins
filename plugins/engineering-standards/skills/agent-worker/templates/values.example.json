@@ -1,0 +1,21 @@
+{
+  "gateway": {
+    "port": 8317,
+    "version": "8.1.38",
+    "client_key_file": "/home/example/.config/agent-workers/gateway-client.key"
+  },
+  "worker": {
+    "name": "atlas1",
+    "sandbox": "omp-example-atlas1",
+    "workspace": "/home/example/src/example-atlas1",
+    "tracker_url": "https://tracker.example.com/api",
+    "tracker_key_file": "/home/example/.config/agent-workers/atlas1-tracker.key",
+    "git_author_name": "Example Worker",
+    "git_author_email": "worker@example.com",
+    "main_model": "claude-sonnet-5-6",
+    "small_model": "claude-haiku-4-5-20251001",
+    "max_cost_usd": 20,
+    "max_time_minutes": 175,
+    "timeout_minutes": 180
+  }
+}

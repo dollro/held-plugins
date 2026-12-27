@@ -204,6 +204,12 @@ With more than one agent on a repo (typically one sandboxed agent and one sessio
 - **New issues get the issue type that carries the field** (profile: issue type id); on another type the field does not exist and the issue cannot be routed. An agent that creates an issue sets the type and a Worker.
 - **Columns by state type, not by name.** Agents move issues by the column's state type (backlog, unstarted, started, completed, canceled), never by the column's display name; names differ per project. The one named column agents need is the review column (profile).
 
+### Tracker delegation
+
+A tracker can enqueue work directly for a named external agent instead of requiring an agent to search for its own next issue. For an Itsaplan + omp + Docker Sandboxes fleet, use the sibling `agent-worker` skill and `agent-workers.md`. The owner assigns the issue's Worker field and delegate to the same worker; the issue must be unblocked and have a self-contained spec and executable checks. Each worker has its own identity, sandbox and worktree. Keep the owner as assignee.
+
+Starting a polling runner can immediately claim queued work, so get the owner's approval first. Runner concurrency may be per feed: serialize worktree access across issue and chat runs, and don't share a worktree with interactive sessions. Do not equate a reported run success with a green pipeline or an approved MR. A person reviews the result and merges.
+
 ### "Grab your issue"
 
 When told to "grab your issue", the agent picks its next issue itself:

@@ -1,0 +1,27 @@
+# Managed by agent-worker (worker.sh prepare), worker @NAME@. A changed copy is
+# backed up and replaced by the next prepare. prepare never enables or starts it.
+[Unit]
+Description=Agent worker @NAME@ (tracker runner in sandbox @SANDBOX@)
+@GATEWAY_DEPS@After=network-online.target
+StartLimitIntervalSec=900
+StartLimitBurst=5
+
+[Service]
+Type=simple
+@SSH_ENV@UMask=0077
+NoNewPrivileges=yes
+StandardInput=null
+# Fixed commands only: the launcher inside the sandbox owns the runner process.
+ExecStart=@SBX@ exec @SANDBOX@ @HOME@/.local/bin/omp-worker run
+# `sbx exec` does not forward SIGTERM into the sandbox, so stopping the host
+# process alone would orphan the runner. ExecStop stops it from inside first.
+ExecStop=@SBX@ exec @SANDBOX@ @HOME@/.local/bin/omp-worker stop @GRACE@
+TimeoutStopSec=@TIMEOUT@
+Restart=on-failure
+RestartSec=10
+# 75 runner lock held (retried: a status probe may hold it briefly; no task is claimed without the lock)
+# 78 integrity or key problem, 66 workspace missing, 64 not prepared
+RestartPreventExitStatus=78 66 64
+
+[Install]
+WantedBy=default.target
