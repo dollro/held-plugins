@@ -39,6 +39,13 @@ Official pages behind `agent-sandbox.md`, checked October 2026 (sbx 0.47, MCP sp
 - `sbx secret set github` (examples: `--command 'gh auth token'`): Docker's docs list `github.com` as an injection domain but do not state git-over-HTTPS push; the `gitlab` kit README says GitHub works because git goes to `github.com` and the API to `api.github.com`. Not tested here.
 - Kits are also published as `docker.io/sbx/<kit>-kit:latest` per the READMEs; not tested here.
 
+### Contributed kits changed format: notes as of 2026-12-27 (sbx 0.47)
+
+- https://github.com/docker/sbx-kits-contrib/issues/550: branch `main` became `v2`, the former `v3` became the default `main`. A URL without `ref` (or `ref=main`) now resolves to v3; upstream recommends `ref=c279c9da843e51b135a5be3750ffcdf8078485b4` for all-v2 compositions.
+- Observed (`sbx kit inspect`): `#dir=gitlab-ssh` reports `schemaVersion` 3; with the pinned `ref`, `gitlab-ssh` and `github-ssh` report 2.
+- Observed: `sbx create` with v2 kits plus the unpinned `gitlab-ssh` succeeded without a message; `sbx kit add` of a v2 kit on that sandbox failed with `cannot mix v3 kits with v1/v2 kits in one sandbox; compositions are single-format`.
+- https://docs.docker.com/reference/cli/sbx/kit/add now calls `sbx kit add` deprecated (0.47 still has it). Re-check before moving off 0.47.
+
 ### Claude Code harness in a sandbox: notes as of 2026-10-11 (sbx 0.47, Claude Code 2.1)
 
 - Kits v2 (https://docs.docker.com/ai/sandboxes/customize/kits-v2/): `setup.install` runs at creation or `sbx kit add`, `sh -c`, default user `"0"`; static `files/home/` and `setup.files` exist, but `sbx kit add` rejects kits that declare static files, `setup.startup` or `setup.files`. Order: network and environment, static files, install, `setup.files`, startup.
