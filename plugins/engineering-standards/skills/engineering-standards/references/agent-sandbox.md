@@ -208,7 +208,7 @@ The agent should commit, push and pull inside the sandbox with plain `git` again
 
 **Why HTTPS fails for GitLab.** GitLab's git-over-HTTP accepts Basic auth (the token as password, any username such as `oauth2`) or Kerberos, not a Bearer or `PRIVATE-TOKEN` header. The sbx proxy only swaps a literal placeholder it finds in a header (`sbx secret set-custom`), and inside a base64 Basic header there is no literal placeholder to find. Docker's `gitlab` kit hit the same wall: two inject rules on one host are not told apart by scheme, and GitLab serves the API and git from one host. sbx handles git Basic auth only for its built-in `github` service. The `gitlab` kit (glab with a token) is useful for the API, never for git.
 
-Kits come from Docker's contributed collection, `git+https://github.com/docker/sbx-kits-contrib.git#dir=<kit>` (pin with `#ref=<sha>&dir=<kit>` for a team).
+Kits come from Docker's contributed collection, `git+https://github.com/docker/sbx-kits-contrib.git#ref=<sha>&dir=<kit>`. **Always pin `ref`.** The default branch `main` holds `schemaVersion: "3"` kits since 16 December 2026, and one sandbox cannot hold v3 together with v1/v2 kits. `sbx create` (0.47) accepts such a mix without a message; the first `sbx kit add` then fails with `cannot mix v3 kits with v1/v2 kits in one sandbox`. `kit add` keeps the sandbox's original kit references, so such a sandbox has to be recreated. For v2 compositions use `c279c9da843e51b135a5be3750ffcdf8078485b4` ([upstream issue 550](https://github.com/docker/sbx-kits-contrib/issues/550)).
 
 1. **Allow the kit source once.** `sbx settings get kit.allowedSources` defaults to `["docker.io/"]`; a git kit from Docker's GitHub is refused until its prefix is listed. Keep the existing entries and add it: `sbx settings set kit.allowedSources '["docker.io/","github.com/docker/"]'`. (The kits are also published as `docker.io/sbx/<kit>-kit:latest`, which the default admits; unpinned.)
 2. **Load the key on the host.** `ssh-add -l` must list the key registered with the git host, in the terminal you attach from. The socket is forwarded even when the agent is empty; then push fails inside with `Permission denied (publickey)`.
@@ -218,10 +218,10 @@ Kits come from Docker's contributed collection, `git+https://github.com/docker/s
    ```bash
    # new sandbox
    sbx create claude --kit ./.sbx/atlas \
-     --kit "git+https://github.com/docker/sbx-kits-contrib.git#dir=gitlab-ssh" \
+     --kit "git+https://github.com/docker/sbx-kits-contrib.git#ref=c279c9da843e51b135a5be3750ffcdf8078485b4&dir=gitlab-ssh" \
      --kit-arg host=git.example.com --kit-arg "hostKey=ssh-ed25519 AAAA…" ~/src/atlas
    # existing sandbox, keeps its work
-   sbx kit add claude-atlas "git+https://github.com/docker/sbx-kits-contrib.git#dir=gitlab-ssh" \
+   sbx kit add claude-atlas "git+https://github.com/docker/sbx-kits-contrib.git#ref=c279c9da843e51b135a5be3750ffcdf8078485b4&dir=gitlab-ssh" \
      --kit-arg host=git.example.com \
      --kit-arg "hostKey=$(ssh-keyscan -t ed25519 git.example.com 2>/dev/null | grep -v '^#' | cut -d' ' -f2,3)"
    ```

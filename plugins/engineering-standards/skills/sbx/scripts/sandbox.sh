@@ -32,7 +32,11 @@ set -uo pipefail
 
 # Docker's contributed kits that pin a git host's SSH key in the sandbox; the
 # host's ssh-agent is forwarded by sbx (ssh.agentForwardingEnabled).
+# Pinned: the repo's default branch holds schemaVersion 3 kits, which must not be
+# composed with our v2 kits (sbx create accepts the mix, sbx kit add refuses it).
+# https://github.com/docker/sbx-kits-contrib/issues/550
 KITS_REPO="git+https://github.com/docker/sbx-kits-contrib.git"
+KITS_REF="c279c9da843e51b135a5be3750ffcdf8078485b4"
 KITS_SOURCE="github.com/docker/sbx-kits-contrib.git"   # must match a kit.allowedSources prefix
 KITS_PREFIX="github.com/docker/"
 
@@ -333,7 +337,7 @@ else: print(json.dumps(v + [add], separators=(",", ":")))' "$KITS_SOURCE" "$KITS
 
   if [ "$host" = github.com ]; then
     # The kit fetches GitHub's published keys from api.github.com/meta.
-    GIT_KIT=(--kit "$KITS_REPO#dir=github-ssh")
+    GIT_KIT=(--kit "$KITS_REPO#ref=$KITS_REF&dir=github-ssh")
     ok "git over SSH to github.com: github-ssh kit (pins GitHub's published host keys)"
     return 0
   fi
@@ -358,7 +362,7 @@ else: print(json.dumps(v + [add], separators=(",", ":")))' "$KITS_SOURCE" "$KITS
   else
     ok "host key of $host from $src: ${key%% *} $fp"
   fi
-  GIT_KIT=(--kit "$KITS_REPO#dir=gitlab-ssh" --kit-arg "host=$host" --kit-arg "hostKey=$key")
+  GIT_KIT=(--kit "$KITS_REPO#ref=$KITS_REF&dir=gitlab-ssh" --kit-arg "host=$host" --kit-arg "hostKey=$key")
   ok "git over SSH to $host: gitlab-ssh kit (pins this host key; your ssh-agent signs)"
 }
 
@@ -375,7 +379,7 @@ git_check() {
       else
         local dir=gitlab-ssh args=" --kit-arg host=$host --kit-arg \"hostKey=\$(ssh-keyscan -t ed25519 $host 2>/dev/null | grep -v '^#' | cut -d' ' -f2,3)\""
         [ "$host" = github.com ] && { dir=github-ssh; args=""; }
-        warn "git: no SSH host key for $host in the sandbox, so git push fails with 'Host key verification failed'. Add the kit (recreates the container, keeps its state): sbx kit add $name \"$KITS_REPO#dir=$dir\"$args"
+        warn "git: no SSH host key for $host in the sandbox, so git push fails with 'Host key verification failed'. Add the kit (recreates the container, keeps its state): sbx kit add $name \"$KITS_REPO#ref=$KITS_REF&dir=$dir\"$args"
       fi ;;
     https)
       if [ "$host" = github.com ]; then
